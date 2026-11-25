@@ -110,6 +110,64 @@ body.calm #wipe.cover i { opacity: 1; }
 body.calm #wipe.leave i { transform: none; opacity: 0; }
 body.calm #timer.low, body.calm #board.high, body.calm .screen > *, body.calm .banner { animation: none; }
 body.calm #handoff > #readyBtn { animation: none; }
+
+/* opening page */
+#menu { background: radial-gradient(circle at 50% 8%, #5a2414 0%, #24110d 42%, #0e0a09 100%); justify-content: safe center; gap: 14px; }
+#menu > #rain { position: absolute; inset: 0; max-width: none; overflow: hidden; z-index: -1; animation: none; pointer-events: none; }
+#rain i { position: absolute; top: -50px; background-size: 100% 100%; border-radius: 3px; opacity: .3; animation: rain linear infinite; }
+@keyframes rain { to { transform: translateY(115vh) rotate(300deg); } }
+.logo h1 { font-size: clamp(50px, 17vw, 70px); line-height: .98; text-shadow: none; }
+.logo h1 span { display: block; background: linear-gradient(180deg, #fff3b0 15%, #ffc93b 50%, #ff5a1f 90%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 5px 0 #5c1c08) drop-shadow(0 0 18px rgba(255, 106, 43, .55)); animation: float 3s ease-in-out infinite; }
+.logo h1 span + span { animation-delay: -1.5s; }
+@keyframes float { 50% { transform: translateY(-6px) rotate(-1.5deg); } }
+.logo p { margin-top: 10px; font-size: 14px; font-weight: 700; color: #ffdcc4; }
+.versus { display: flex; align-items: center; gap: 8px; }
+.versus b { font-size: 26px; font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 0 14px var(--hot), 0 3px 0 #5c1c08; }
+.fighter { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 12px 8px; border-radius: 14px; border: 2px solid; }
+.fighter span { font-size: 34px; }
+.fighter input { width: 100%; min-width: 0; font-weight: 800; font-size: 16px; -webkit-user-select: text; user-select: text; }
+.fighter.one { border-color: #ff6a2b; background: linear-gradient(160deg, rgba(255, 106, 43, .35), rgba(20, 10, 8, .8)); }
+.fighter.two { border-color: #4de8ff; background: linear-gradient(200deg, rgba(77, 232, 255, .28), rgba(8, 14, 20, .8)); }
+#menu #startBtn { font-size: 26px; padding: 17px; border-radius: 16px; background: linear-gradient(180deg, #ff8a3d, #e8380d); box-shadow: 0 6px 0 #7a1c05, 0 0 26px rgba(255, 106, 43, .6); }
+#menu #startBtn:active { transform: translateY(5px); box-shadow: 0 1px 0 #7a1c05; }
+#menu #installBtn { border-radius: 14px; background: rgba(255, 255, 255, .08); border-color: #ffc93b; }
+details { background: rgba(0, 0, 0, .45); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+summary { font-weight: 800; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+details ul { margin-top: 8px; }
+details li { display: flex; gap: 8px; }
+details li i { font-style: normal; }
+.chips { display: flex; gap: 8px; }
+.chips label { flex: 1; position: relative; cursor: pointer; }
+.chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chips span { display: block; padding: 9px 4px; border-radius: 999px; border: 2px solid var(--line); font-size: 13px; font-weight: 700; color: var(--dim); background: rgba(0, 0, 0, .4); }
+.chips input:checked + span { border-color: var(--gold); color: #fff; background: rgba(255, 201, 59, .2); }
+.chips input:focus-visible + span { outline: 3px solid var(--gold); }
+
+/* bonus badges and combo fire */
+.badge { position: absolute; left: 50%; width: max-content; max-width: 94%; padding: 9px 18px; border-radius: 999px; direction: rtl; text-align: center; font-size: 21px; font-weight: 900; color: #fff; background: #1c0f0b; border: 3px solid var(--c); box-shadow: 0 0 20px var(--c); transform: translateX(-50%); animation: badge 1.5s both; }
+@keyframes badge { 0% { transform: translateX(-50%) scale(0); opacity: 0; } 15% { transform: translateX(-50%) scale(1.25) rotate(-3deg); opacity: 1; } 25%, 80% { transform: translateX(-50%) scale(1); opacity: 1; } 100% { transform: translateX(-50%) translateY(-40px) scale(.9); opacity: 0; } }
+#board.fire1 { box-shadow: 0 0 18px 4px #ff9a2b; }
+#board.fire2 { box-shadow: 0 0 30px 9px #ff2f6d; }
+
+/* losing */
+#ko { position: fixed; inset: 0; z-index: 7; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; direction: rtl; }
+#ko[hidden] { display: none; }
+#ko .siren { position: absolute; inset: 0; animation: siren 1s steps(1) infinite; }
+@keyframes siren { 0% { box-shadow: inset 0 0 90px 36px #ff1010; background: rgba(255, 16, 16, .22); } 50% { box-shadow: inset 0 0 90px 36px #1745ff; background: rgba(23, 69, 255, .2); } }
+#ko .lamp { position: relative; font-size: 74px; animation: swing .5s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-22deg) scale(.9); } to { transform: rotate(22deg) scale(1.15); } }
+#ko .woo { position: relative; font-size: 34px; font-weight: 900; color: #fff; text-shadow: 0 4px 0 #000; animation: woo .5s ease-in-out infinite alternate; }
+@keyframes woo { from { transform: translateX(-34px) skewX(14deg); } to { transform: translateX(34px) skewX(-14deg); } }
+#ko .stamp { position: relative; margin: 10px; padding: 6px 22px; font-size: 62px; font-weight: 900; color: #fff; background: #a30d12; border: 6px solid #fff; border-radius: 12px; animation: stamp .55s .35s cubic-bezier(.2, 1.7, .4, 1) both, quake .12s 1s 14 linear; }
+@keyframes stamp { from { transform: scale(5) rotate(30deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
+@keyframes quake { 25% { translate: -7px 3px; } 75% { translate: 7px -3px; } }
+#ko .loser { position: relative; font-size: 28px; font-weight: 900; text-shadow: 0 3px 0 #000; animation: rise .5s .8s both; }
+#ko i { position: absolute; top: -60px; font-style: normal; font-size: 34px; animation: rain 2.2s linear both; }
+body.calm #ko .siren { animation: none; box-shadow: inset 0 0 70px 24px #a30d12; background: rgba(80, 0, 0, .4); }
+body.calm #ko .lamp, body.calm #ko .woo, body.calm #ko .stamp, body.calm #ko i, body.calm #rain i, body.calm .logo h1 span { animation: none; }
+body.calm #ko i, body.calm #rain { display: none; }
+body.calm .badge { animation-name: soft; }
 </style>
 </head>
 <body>
@@ -133,27 +191,40 @@ body.calm #handoff > #readyBtn { animation: none; }
 </div>
 <div id="danger"></div>
 <div id="popup"></div>
+<div id="ko" hidden></div>
 <div id="wipe" hidden><div id="wipeText"></div></div>
 
 <section id="menu" class="screen" dir="rtl">
-  <h1>דו-קרב בלוקים</h1>
-  <p>שני שחקנים, טלפון אחד, 30 שניות לתור</p>
-  <input id="name0" type="text" maxlength="12" placeholder="שם שחקן 1" aria-label="שם שחקן 1">
-  <input id="name1" type="text" maxlength="12" placeholder="שם שחקן 2" aria-label="שם שחקן 2">
+  <div id="rain" aria-hidden="true"></div>
+  <div class="logo">
+    <h1><span>דו-קרב</span><span>בלוקים</span></h1>
+    <p>טלפון אחד · שני יריבים · 30 שניות לתור</p>
+  </div>
+  <div class="versus">
+    <label class="fighter one"><span>🔥</span><input id="name0" type="text" maxlength="12" placeholder="שחקן 1" aria-label="שם שחקן 1"></label>
+    <b>VS</b>
+    <label class="fighter two"><span>❄️</span><input id="name1" type="text" maxlength="12" placeholder="שחקן 2" aria-label="שם שחקן 2"></label>
+  </div>
   <button id="startBtn" class="big">⚔️ להתחיל קרב</button>
   <button id="installBtn" hidden>📲 להוריד כאפליקציה</button>
   <p id="installHelp" role="status" hidden></p>
-  <ul>
-    <li>👆 הקשה: סיבוב</li>
-    <li>↔️ גרירה לצדדים: הזזה</li>
-    <li>⬇️ גרירה איטית למטה: האצה</li>
-    <li>⚡ החלקה מהירה למטה: הפלה</li>
-    <li>⏱️ 2 שורות יחד או רצף: גונבים שניות מהיריב</li>
-    <li>🎯 שורות ממלאות כוח להתקפה בסוף התור</li>
-    <li>💀 מי שהלוח שלו מתמלא נפסל</li>
-  </ul>
-  <label class="check"><input id="sound" type="checkbox" checked> צלילים ורטט</label>
-  <label class="check"><input id="calm" type="checkbox"> פחות הבזקים ורעידות</label>
+  <details>
+    <summary>❓ איך משחקים?</summary>
+    <ul>
+      <li><i>👆</i>הקשה: סיבוב</li>
+      <li><i>↔️</i>גרירה לצדדים: הזזה</li>
+      <li><i>⬇️</i>גרירה איטית למטה: האצה</li>
+      <li><i>⚡</i>החלקה מהירה למטה: הפלה</li>
+      <li><i>🔥</i>קומבו: שורות ברצף. מותרת צורה אחת בלי שורה</li>
+      <li><i>⏱️</i>2 שורות יחד או קומבו: גונבים שניות מהיריב</li>
+      <li><i>🎯</i>שורות ממלאות כוח להתקפה בסוף התור</li>
+      <li><i>💀</i>מי שהלוח שלו מתמלא נפסל</li>
+    </ul>
+  </details>
+  <div class="chips">
+    <label><input id="sound" type="checkbox" checked><span>🔊 צלילים ורטט</span></label>
+    <label><input id="calm" type="checkbox"><span>🌙 פחות הבזקים</span></label>
+  </div>
 </section>
 
 <section id="handoff" class="screen" dir="rtl" hidden>
@@ -205,9 +276,9 @@ const SHAPES = [
 ];
 const CURSED = SHAPES.length - 1;
 const ATTACKS = {
-  turbo:  { name: '⚡ טורבו', cost: 30, text: 'הצורות של היריב נופלות מהר יותר' },
-  fog:    { name: '🌫️ ערפל', cost: 30, text: 'ערפל מסתיר חלק מהלוח של היריב' },
-  cursed: { name: '🧱 לבנה מקוללת', cost: 60, text: 'היריב מקבל צורה ענקית ומסורבלת' },
+  turbo:  { name: '⚡ טורבו', cost: 60, text: 'הצורות של היריב נופלות מהר יותר' },
+  fog:    { name: '🌫️ ערפל', cost: 50, text: 'ערפל מסתיר חלק מהלוח של היריב' },
+  cursed: { name: '🧱 לבנה מקוללת', cost: 100, text: 'היריב מקבל צורה ענקית ומסורבלת' },
 };
 const LINE_SCORE = [0, 100, 300, 600, 1000, 1500];
 
@@ -379,10 +450,11 @@ function comboPopup(combo) {
   const el = popup('combo', '', 1250, color);
   const big = document.createElement('b'), word = document.createElement('span');
   big.textContent = '×' + combo;
-  word.textContent = combo >= 5 ? 'קומבו אש! 🔥' : 'קומבו!';
+  word.textContent = ['דאבל קומבו!', 'טריפל קומבו! 💥', 'קומבו מטורף! 🤯', 'קומבו אש! 🔥', 'בלתי ניתן לעצירה! 🚀', 'אגדה חיה! 👑'][Math.min(combo - 2, 5)];
   el.append(big, word);
 }
 function clearEffects() {
+  $('ko').hidden = true;
   $('popup').replaceChildren();
   $('danger').className = '';
 }
@@ -445,7 +517,9 @@ function beginTurn() {
   p.incoming = null;
   if (match.effect === 'cursed') p.cursedWaiting = true;
   match.stolenNow = 0;
-  match.combo = 0;
+  match.combo = match.miss = match.tidy = match.fast = match.multi = match.badges = 0;
+  match.elapsed = 0;
+  match.lastLock = -9999;
   match.count = 3000;
   match.clearing = null;
   fx.bits = []; fx.texts = []; fx.shake = fx.flash = 0; fx.trail = null;
@@ -516,14 +590,56 @@ function lock() {
   tone(110, 0.09, 'square', 60, 0.12);
   floating('+10', (a.x + a.m[0].length / 2) * CELL, a.y * CELL, 22, '#fff4e6');
   const full = p.board.map((row, r) => (row.every(Boolean) ? r : -1)).filter((r) => r >= 0);
+  placementBonuses(a);
   if (full.length) scoreLines(full);
-  else { match.combo = 0; spawn(); }
+  else {
+    // one shape without a line is forgiven; the second one ends the combo
+    if (++match.miss >= 2) match.combo = 0;
+    spawn();
+  }
   updateHud();
+}
+
+function bonus(text, points, color) {
+  me().score += points;
+  const el = popup('badge', `${text} ⁦+${points}⁩`, 1900, color);
+  // badges that come together stack under each other and arrive one after another
+  const slot = match.badges++ % 4;
+  el.style.top = 56 + slot * 8 + '%';
+  el.style.animationDelay = slot * 0.16 + 's';
+  tone(700 + slot * 180, 0.12, 'triangle', 1400 + slot * 180, 0.09, slot * 0.16);
+}
+
+// A tidy shape has something under every one of its columns, so it leaves no new gap below it.
+function placementBonuses(a) {
+  const board = me().board;
+  const tidy = a.m[0].every((_, c) => {
+    for (let r = a.m.length - 1; r >= 0; r--) {
+      if (a.m[r][c]) return a.y + r + 1 >= ROWS || Boolean(board[a.y + r + 1][a.x + c]);
+    }
+    return true;
+  });
+  match.tidy = tidy ? match.tidy + 1 : 0;
+  match.fast = tidy && match.elapsed - match.lastLock < 1800 ? match.fast + 1 : 0;
+  match.lastLock = match.elapsed;
+  if (match.tidy && match.tidy % 3 === 0) bonus(`🏗️ בנאי מושלם ⁦×${match.tidy}⁩`, match.tidy * 20, '#3bff9a');
+  if (match.fast && match.fast % 3 === 0) bonus('⚡ מהיר כמו ברק', 60, '#4de8ff');
+}
+
+function lineBonuses(n, wasHigh, clean) {
+  if (n >= 2) {
+    if (++match.multi >= 2) bonus(`🔁 גב אל גב ⁦×${match.multi}⁩`, 150 * (match.multi - 1), '#b15cff');
+  } else match.multi = 0;
+  if (match.time <= 5000) bonus('⏰ ברגע האחרון!', 150, '#ff4a3d');
+  if (wasHigh) bonus('💪 הצלה!', 150, '#ffc93b');
+  if (clean) bonus('✨ לוח נקי!', 1000, '#6df2ff');
 }
 
 function scoreLines(full) {
   const p = me(), n = full.length;
+  const wasHigh = p.board.slice(0, 5).some((row) => row.some(Boolean));
   match.combo++;
+  match.miss = 0;
   const gain = LINE_SCORE[Math.min(n, 5)] + (match.combo - 1) * 50;
   p.score += gain;
   p.lines += n;
@@ -545,7 +661,7 @@ function scoreLines(full) {
   floating(word, COLS * CELL / 2, ROWS * CELL * 0.32, 38 + n * 7, '#ffc93b', 1.3);
   floating('+' + gain, COLS * CELL / 2, ROWS * CELL * 0.42, 30, '#fff4e6', 1.3);
   if (match.combo > 1) comboPopup(match.combo);
-  if (p.board.every((row, r) => full.includes(r) || !row.some(Boolean))) floating('✨ לוח נקי! ✨', COLS * CELL / 2, ROWS * CELL * 0.68, 44, '#6df2ff', 1.6);
+  lineBonuses(n, wasHigh, p.board.every((row, r) => full.includes(r) || !row.some(Boolean)));
 
   for (const r of full) {
     p.board[r].forEach((cell, c) => {
@@ -582,9 +698,51 @@ function knockOut() {
   const p = me();
   p.out = true;
   p.piece = null;
-  tone(400, 0.7, 'sawtooth', 50, 0.15);
-  buzz([200]);
-  wipe(`💀 ${p.name} נפסל!`, match.turn === 0 ? passTurn : finishMatch, 900);
+  loseShow(p);
+}
+
+const KO_SECONDS = 3.4;
+// The board falls apart row by row while the siren wails, then the game moves on.
+function loseShow(p) {
+  state = 'ko';
+  match.ko = KO_SECONDS;
+  clearEffects();
+  match.clearing = null;
+  p.board.forEach((row, r) => row.forEach((cell, c) => {
+    if (!cell) return;
+    fx.bits.push({ x: (c + 0.5) * CELL, y: (r + 0.5) * CELL, vx: (Math.random() - 0.5) * 260, vy: -80 - Math.random() * 220,
+      size: CELL * 0.6, angle: 0, spin: (Math.random() - 0.5) * 12, life: 3, wait: 0.5 + (ROWS - r) * 0.09 + Math.random() * 0.15,
+      tile: TILES[cell.type][cell.tile], whole: true });
+    p.board[r][c] = null;
+  }));
+  if (!$('calm').checked) fx.shake = 30;
+  boardEl.className = '';
+
+  const el = $('ko');
+  const part = (tag, className, text) => {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  };
+  const falling = Array.from({ length: 16 }, (_, i) => {
+    const node = part('i', '', ['💀', '😭', '💔', '🧱'][i % 4]);
+    node.style.left = Math.random() * 92 + '%';
+    node.style.animationDelay = Math.random() * 1.4 + 's';
+    return node;
+  });
+  el.replaceChildren(part('div', 'siren', ''), ...falling, part('div', 'lamp', '🚨'), part('div', 'woo', 'ווי ווי ווי!'),
+    part('div', 'stamp', 'נפסלת!'), part('div', 'loser', `${p.name} 😵`));
+  el.hidden = false;
+
+  // siren: up and down three times, then a sad "wah wah waaah"
+  for (let i = 0; i < 3; i++) {
+    tone(520, 0.3, 'sawtooth', 1040, 0.09, i * 0.6);
+    tone(1040, 0.3, 'sawtooth', 520, 0.09, i * 0.6 + 0.3);
+  }
+  [[392, 0.32], [370, 0.32], [349, 0.32], [330, 0.9]].forEach(([f, d], i) => tone(f, d, 'sawtooth', i === 3 ? f * 0.7 : f * 0.94, 0.12, 1.85 + i * 0.34));
+  tone(110, 0.8, 'square', 30, 0.18);
+  buzz([300, 100, 300, 100, 600]);
 }
 
 function finishMatch() {
@@ -657,7 +815,7 @@ function update(dt) {
   fx.shake = Math.max(0, fx.shake - dt * 45);
   fx.flash = Math.max(0, fx.flash - dt * 2.5);
   if (fx.trail && (fx.trail.life -= dt) <= 0) fx.trail = null;
-  for (const b of fx.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 1100 * dt; b.angle += b.spin * dt; b.life -= dt; }
+  for (const b of fx.bits) { if (b.wait > 0) { b.wait -= dt; continue; } b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 1100 * dt; b.angle += b.spin * dt; b.life -= dt; }
   fx.bits = fx.bits.filter((b) => b.life > 0);
   for (const t of fx.texts) { t.y -= 35 * dt; t.life -= dt; }
   fx.texts = fx.texts.filter((t) => t.life > 0);
@@ -675,6 +833,11 @@ function update(dt) {
     } else if (Math.ceil(match.count / 1000) !== before) tone(440, 0.1);
     return;
   }
+  if (state === 'ko') {
+    match.ko -= dt;
+    if (match.ko <= 0) wipe('', match.turn === 0 ? passTurn : finishMatch, 0);
+    return;
+  }
   if (state !== 'play') return;
 
   // The clock and the falling shape wait while lines explode.
@@ -685,6 +848,7 @@ function update(dt) {
   }
   const secondsBefore = Math.ceil(match.time / 1000);
   match.time -= dt * 1000;
+  match.elapsed += dt * 1000;
   const seconds = Math.max(0, Math.ceil(match.time / 1000));
   if (seconds !== secondsBefore) {
     updateHud();
@@ -715,6 +879,8 @@ function updateHud() {
   const score = match.turn + ':' + p.score;
   if (score !== shownScore) { shownScore = score; $('score').textContent = p.score; restart($('score'), 'bump'); }
   $('comboCount').textContent = '×' + (match.combo || 0);
+  boardEl.classList.toggle('fire1', match.combo >= 2 && match.combo < 4);
+  boardEl.classList.toggle('fire2', match.combo >= 4);
   $('lineCount').textContent = p.lines;
   // something is in the top 5 rows
   boardEl.classList.toggle('high', p.board.slice(0, 5).some((row) => row.some(Boolean)));
@@ -796,7 +962,8 @@ function draw() {
     ctx.translate(b.x, b.y);
     ctx.rotate(b.angle);
     ctx.globalAlpha = Math.min(1, b.life * 2.5);
-    if (b.spark) { ctx.fillStyle = '#ffe27a'; ctx.fillRect(-3, -3, 6, 6); }
+    if (b.whole) ctx.drawImage(b.tile, -CELL / 2, -CELL / 2);
+    else if (b.spark) { ctx.fillStyle = '#ffe27a'; ctx.fillRect(-3, -3, 6, 6); }
     else {
       ctx.beginPath();
       ctx.moveTo(0, -b.size); ctx.lineTo(b.size * 0.8, b.size * 0.6); ctx.lineTo(-b.size * 0.7, b.size * 0.4);
@@ -931,6 +1098,13 @@ $('calm').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const applyCalm = () => document.body.classList.toggle('calm', $('calm').checked);
 $('calm').onchange = applyCalm;
 applyCalm();
+
+for (let i = 0; i < 18; i++) {
+  const b = document.createElement('i'), size = 18 + Math.random() * 26;
+  b.style.cssText = `left:${Math.random() * 95}%;width:${size}px;height:${size}px;animation-duration:${7 + Math.random() * 8}s;animation-delay:${-Math.random() * 15}s`;
+  b.style.backgroundImage = `url(${TILES[i % CURSED][i % 3].toDataURL()})`;
+  $('rain').append(b);
+}
 
 // ---------- install as an app ----------
 // Only the website has a manifest; the private preview cannot be installed, so it shows no button.
