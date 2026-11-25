@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14100f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="דו-קרב בלוקים">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta charset="utf-8">
+<title>דו-קרב בלוקים</title>
+<style>
+:root { color-scheme: dark; --bg: #14100f; --panel: #2a201d; --line: #6b4a3c; --fg: #fff4e6; --dim: #c9ac99; --hot: #ff6a2b; --gold: #ffc93b; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+button, input { font: inherit; }
+button { color: var(--fg); background: var(--panel); border: 2px solid var(--line); border-radius: 6px; padding: 12px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); }
+.big { background: var(--hot); border-color: var(--gold); font-size: 20px; }
+.screen { position: fixed; inset: 0; z-index: 2; overflow-y: auto; background: var(--bg); padding: calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.screen > * { width: 100%; max-width: 380px; flex-shrink: 0; }
+.screen.see { background: rgba(20, 16, 15, .93); justify-content: safe center; }
+h1 { font-size: 40px; font-weight: 900; color: var(--gold); text-shadow: 0 4px 0 #8a2f12; }
+h2 { font-size: 28px; font-weight: 900; }
+p { color: var(--dim); line-height: 1.5; }
+input[type=text] { background: #000; color: var(--fg); border: 2px solid var(--line); border-radius: 6px; padding: 10px; text-align: center; }
+.check { display: flex; gap: 8px; justify-content: center; align-items: center; color: var(--dim); }
+ul { list-style: none; color: var(--dim); text-align: right; line-height: 1.7; font-size: 14px; }
+#notice { color: var(--gold); font-weight: 700; white-space: pre-line; }
+.attack { display: flex; flex-direction: column; gap: 3px; }
+.attack small { font-weight: 400; color: var(--dim); }
+#game { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom)); touch-action: none; }
+header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+header b { display: block; font-size: 15px; }
+#score { font-size: 20px; color: var(--gold); font-variant-numeric: tabular-nums; }
+#timer { font-size: 38px; font-weight: 900; min-width: 2.2em; text-align: center; font-variant-numeric: tabular-nums; }
+#timer.low { color: #ff3b3b; }
+.side { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.side canvas { width: 52px; height: 52px; background: var(--panel); border-radius: 6px; }
+.side button { padding: 6px 10px; }
+.meterRow { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.meter { flex: 1; height: 12px; background: var(--panel); border-radius: 6px; overflow: hidden; }
+#fill { height: 100%; width: 0; background: linear-gradient(90deg, #ff3b2b, var(--gold)); transition: width .3s; }
+#effects { min-height: 18px; text-align: center; font-size: 13px; color: var(--gold); font-weight: 700; }
+#stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#board { background: #0a0807; outline: 2px solid var(--line); }
+</style>
+</head>
+<body>
+
+<div id="game" dir="rtl">
+  <header>
+    <div><b id="who"></b><span id="score">0</span></div>
+    <div id="timer">30</div>
+    <div class="side"><canvas id="next" width="104" height="104" aria-label="הצורה הבאה"></canvas><button id="pauseBtn" aria-label="השהיה">⏸</button></div>
+  </header>
+  <div class="meterRow"><span>⚡ כוח</span><div class="meter"><div id="fill"></div></div><span id="power">0</span></div>
+  <div id="effects"></div>
+  <div id="stage"><canvas id="board"></canvas></div>
+</div>
+
+<section id="menu" class="screen" dir="rtl">
+  <h1>דו-קרב בלוקים</h1>
+  <p>שני שחקנים, טלפון אחד, 30 שניות לתור</p>
+  <input id="name0" type="text" maxlength="12" placeholder="שם שחקן 1" aria-label="שם שחקן 1">
+  <input id="name1" type="text" maxlength="12" placeholder="שם שחקן 2" aria-label="שם שחקן 2">
+  <button id="startBtn" class="big">⚔️ להתחיל קרב</button>
+  <ul>
+    <li>👆 הקשה: סיבוב</li>
+    <li>↔️ גרירה לצדדים: הזזה</li>
+    <li>⬇️ גרירה איטית למטה: האצה</li>
+    <li>⚡ החלקה מהירה למטה: הפלה</li>
+    <li>⏱️ 2 שורות יחד או רצף: גונבים שניות מהיריב</li>
+    <li>🎯 שורות ממלאות כוח להתקפה בסוף התור</li>
+    <li>💀 מי שהלוח שלו מתמלא נפסל</li>
+  </ul>
+  <label class="check"><input id="sound" type="checkbox" checked> צלילים ורטט</label>
+  <label class="check"><input id="calm" type="checkbox"> פחות הבזקים ורעידות</label>
+</section>
+
+<section id="handoff" class="screen" dir="rtl" hidden>
+  <p>תעבירו את הטלפון אל</p>
+  <h1 id="handName"></h1>
+  <p id="handInfo"></p>
+  <p id="notice"></p>
+  <button id="readyBtn" class="big">אני מוכן!</button>
+</section>
+
+<section id="attacks" class="screen see" dir="rtl" hidden>
+  <h2>התור נגמר!</h2>
+  <p id="attackInfo"></p>
+  <div id="attackList" style="display:flex;flex-direction:column;gap:10px"></div>
+  <button id="skipBtn">בלי התקפה, שומרים כוח</button>
+</section>
+
+<section id="paused" class="screen see" dir="rtl" hidden>
+  <h2>השהיה</h2>
+  <button id="resumeBtn" class="big">להמשיך</button>
+  <button id="quitBtn">לצאת לתפריט</button>
+</section>
+
+<section id="over" class="screen see" dir="rtl" hidden>
+  <h1 id="winner"></h1>
+  <p id="result"></p>
+  <button id="againBtn" class="big">🔁 נקמה!</button>
+  <button id="homeBtn">לתפריט</button>
+</section>
+
+<script>
+'use strict';
+const COLS = 9, ROWS = 15, CELL = 40, TURN = 30, MIN_TURN = 20, LOCK_MS = 450;
+const $ = (id) => document.getElementById(id);
+const boardEl = $('board'), ctx = boardEl.getContext('2d');
+const nextCtx = $('next').getContext('2d');
+
+// Our own set of 3 and 5 square shapes. weight = how often each one comes.
+const SHAPES = [
+  { cells: ['111'],               weight: 20, base: '#8d8a86', crack: '#2d2a28', vein: false }, // stone
+  { cells: ['10', '11'],          weight: 22, base: '#b4482f', crack: '#3a1209', vein: false }, // red brick
+  { cells: ['11', '11', '10'],    weight: 16, base: '#58b8d8', crack: '#e8fdff', vein: true },  // ice
+  { cells: ['101', '111'],        weight: 7,  base: '#3b2620', crack: '#ff7a1a', vein: true },  // lava
+  { cells: ['100', '100', '111'], weight: 8,  base: '#d9a521', crack: '#6b4500', vein: false }, // gold
+  { cells: ['100', '110', '011'], weight: 7,  base: '#ddd6cc', crack: '#77706a', vein: false }, // marble
+  { cells: ['010', '111', '010'], weight: 6,  base: '#3f9a62', crack: '#0d331c', vein: false }, // jade
+  { cells: ['1111', '0100'],      weight: 6,  base: '#8656b8', crack: '#2a0f45', vein: false }, // amethyst
+  { cells: ['101', '111', '101'], weight: 0,  base: '#241a2e', crack: '#ff2f6d', vein: true },  // cursed
+];
+const CURSED = SHAPES.length - 1;
+const ATTACKS = {
+  turbo:  { name: '⚡ טורבו', cost: 30, text: 'הצורות של היריב נופלות מהר יותר' },
+  fog:    { name: '🌫️ ערפל', cost: 30, text: 'ערפל מסתיר חלק מהלוח של היריב' },
+  cursed: { name: '🧱 לבנה מקוללת', cost: 60, text: 'היריב מקבל צורה ענקית ומסורבלת' },
+};
+const LINE_SCORE = [0, 100, 300, 600, 1000, 1500];
+
+// Each material gets a few differently cracked tiles, so a shape does not look stamped.
+function makeTile(shape, seed) {
+  const c = document.createElement('canvas');
+  c.width = c.height = CELL;
+  const g = c.getContext('2d');
+  let s = seed * 9301 + 49297;
+  const rand = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  g.fillStyle = shape.base;
+  g.fillRect(0, 0, CELL, CELL);
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = rand() < 0.5 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.12)';
+    g.fillRect(rand() * CELL, rand() * CELL, 1 + rand() * 3, 1 + rand() * 2);
+  }
+  g.strokeStyle = shape.crack;
+  g.lineCap = 'round';
+  if (shape.vein) { g.shadowColor = shape.crack; g.shadowBlur = 5; }
+  for (let k = 0; k < 2; k++) {
+    let x = k ? CELL : rand() * CELL, y = k ? rand() * CELL : 0;
+    g.lineWidth = k ? 1.2 : 2;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let i = 0; i < (k ? 3 : 5); i++) {
+      x += (k ? -1 : (rand() - 0.5) * 2) * 8;
+      y += (k ? (rand() - 0.5) * 2 : 1) * 8;
+      g.lineTo(x, y);
+      if (rand() < 0.45) { g.lineTo(x + (rand() - 0.5) * 14, y + (rand() - 0.5) * 14); g.moveTo(x, y); }
+    }
+    g.stroke();
+  }
+  g.shadowBlur = 0;
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  g.fillRect(0, 0, CELL, 4); g.fillRect(0, 0, 4, CELL);
+  g.fillStyle = 'rgba(0,0,0,.4)';
+  g.fillRect(0, CELL - 4, CELL, 4); g.fillRect(CELL - 4, 0, 4, CELL);
+  return c;
+}
+const TILES = SHAPES.map((shape, i) => [1, 2, 3].map((v) => makeTile(shape, i * 10 + v)));
+
+const matrix = (type) => SHAPES[type].cells.map((row) => [...row].map(Number));
+const turned = (m) => m[0].map((_, c) => m.map((row) => row[c]).reverse());
+
+// ---------- sound and vibration ----------
+let audio;
+function tone(freq, dur, type = 'square', to = freq, vol = 0.07, delay = 0) {
+  if (!$('sound').checked || !audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.destination);
+  o.start(t);
+  o.stop(t + dur);
+}
+function buzz(pattern) {
+  if ($('sound').checked && navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(pattern);
+}
+function celebrate(lines, combo) {
+  const root = 330 * Math.pow(1.12, Math.min(combo, 8));
+  for (let i = 0; i < lines + 2; i++) tone(root * Math.pow(1.26, i), 0.16, 'square', root * Math.pow(1.26, i) * 1.02, 0.07, i * 0.07);
+  tone(150, 0.3, 'sawtooth', 40, 0.15);
+  for (let i = 0; i < 6; i++) tone(1800 + Math.random() * 1800, 0.1, 'triangle', 600, 0.04, i * 0.025);
+  buzz(lines > 1 ? [40, 30, 40, 30, 90] : [35]);
+}
+
+// ---------- match state ----------
+let match = null, state = 'menu', clock = 0;
+const fx = { bits: [], texts: [], shake: 0, flash: 0 };
+
+function newPlayer(name) {
+  return {
+    name, board: Array.from({ length: ROWS }, () => Array(COLS).fill(null)),
+    score: 0, power: 0, index: 0, piece: null, cursedWaiting: false,
+    incoming: null, stolen: 0, out: false, lines: 0,
+  };
+}
+function newMatch() {
+  const names = [0, 1].map((i) => $('name' + i).value.trim() || 'שחקן ' + (i + 1));
+  match = { players: names.map(newPlayer), turn: 0, round: 1, queue: [] };
+  handoff();
+}
+const me = () => match.players[match.turn];
+const foe = () => match.players[1 - match.turn];
+
+// Both players read the same list, so they get the same shapes in the same order.
+function queued(i) {
+  while (match.queue.length <= i) {
+    let r = Math.random() * SHAPES.reduce((sum, s) => sum + s.weight, 0);
+    match.queue.push(SHAPES.findIndex((s) => (r -= s.weight) < 0));
+  }
+  return match.queue[i];
+}
+const upcoming = (p) => (p.cursedWaiting ? CURSED : queued(p.index));
+
+function fits(board, m, x, y) {
+  return m.every((row, r) => row.every((v, c) => !v || (x + c >= 0 && x + c < COLS && y + r < ROWS && y + r >= 0 && !board[y + r][x + c])));
+}
+const makePiece = (type) => {
+  const m = matrix(type);
+  return { type, m, x: Math.floor((COLS - m[0].length) / 2), y: 0 };
+};
+
+function spawn() {
+  const p = me();
+  const type = upcoming(p);
+  if (p.cursedWaiting) p.cursedWaiting = false; else p.index++;
+  p.piece = makePiece(type);
+  match.fall = match.lockTime = match.resets = 0;
+  match.gestureDone = true;
+  if (!fits(p.board, p.piece.m, p.piece.x, p.piece.y)) knockOut();
+  else updateHud();
+}
+
+function show(name) {
+  for (const id of ['menu', 'handoff', 'attacks', 'paused', 'over']) $(id).hidden = id !== name;
+}
+
+function handoff() {
+  state = 'handoff';
+  const p = me();
+  const seconds = Math.max(MIN_TURN, TURN - p.stolen);
+  $('handName').textContent = p.name;
+  $('handInfo').textContent = `סבב ${match.round} · ניקוד ${p.score} · ${seconds} שניות`;
+  const notes = [];
+  if (p.stolen) notes.push(`⏱️ ${foe().name} גנב לך ${p.stolen} שניות!`);
+  if (p.incoming) notes.push(`${ATTACKS[p.incoming].name}: ${ATTACKS[p.incoming].text.replace('של היריב', 'שלך').replace('היריב מקבל', 'תקבל')}`);
+  if (foe().out) notes.push(`🏆 ${foe().name} נפסל! תשרוד את התור ותנצח.`);
+  $('notice').textContent = notes.join('\n');
+  show('handoff');
+}
+
+function beginTurn() {
+  const p = me();
+  match.time = Math.max(MIN_TURN, TURN - p.stolen) * 1000;
+  p.stolen = 0;
+  match.effect = p.incoming;
+  p.incoming = null;
+  if (match.effect === 'cursed') p.cursedWaiting = true;
+  match.stolenNow = 0;
+  match.combo = 0;
+  match.count = 3000;
+  match.clearing = null;
+  fx.bits = []; fx.texts = []; fx.shake = fx.flash = 0;
+  state = 'count';
+  show(null);
+  updateHud();
+  fit();
+  tone(440, 0.1);
+}
+
+function fallInterval() {
+  const base = Math.max(150, 750 - (match.round - 1) * 55);
+  return match.effect === 'turbo' ? base * 0.55 : base;
+}
+
+function move(dx) {
+  const p = me(), a = p.piece;
+  if (!fits(p.board, a.m, a.x + dx, a.y)) return;
+  a.x += dx;
+  nudged();
+  tone(180, 0.025, 'square', 180, 0.03);
+}
+function rotate() {
+  const p = me(), a = p.piece, m = turned(a.m);
+  // If the turned shape hits something, try small shifts before giving up.
+  for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0], [0, -1]]) {
+    if (fits(p.board, m, a.x + dx, a.y + dy)) {
+      a.m = m; a.x += dx; a.y += dy;
+      nudged();
+      tone(420, 0.04, 'triangle', 520, 0.06);
+      return;
+    }
+  }
+}
+function nudged() {
+  if (match.resets < 10) { match.lockTime = 0; match.resets++; }
+}
+function down() {
+  const p = me(), a = p.piece;
+  if (!fits(p.board, a.m, a.x, a.y + 1)) return false;
+  a.y++;
+  match.fall = 0;
+  return true;
+}
+function hardDrop() {
+  while (down());
+  fx.shake = Math.max(fx.shake, 4);
+  lock();
+}
+function landingY() {
+  const p = me(), a = p.piece;
+  let y = a.y;
+  while (fits(p.board, a.m, a.x, y + 1)) y++;
+  return y;
+}
+
+function lock() {
+  const p = me(), a = p.piece;
+  a.m.forEach((row, r) => row.forEach((v, c) => {
+    if (v) p.board[a.y + r][a.x + c] = { type: a.type, tile: Math.floor(Math.random() * 3) };
+  }));
+  p.piece = null;
+  p.score += 10;
+  tone(110, 0.09, 'square', 60, 0.12);
+  floating('+10', (a.x + a.m[0].length / 2) * CELL, a.y * CELL, 22, '#fff4e6');
+  const full = p.board.map((row, r) => (row.every(Boolean) ? r : -1)).filter((r) => r >= 0);
+  if (full.length) scoreLines(full);
+  else { match.combo = 0; spawn(); }
+  updateHud();
+}
+
+function scoreLines(full) {
+  const p = me(), n = full.length;
+  match.combo++;
+  const gain = LINE_SCORE[Math.min(n, 5)] + (match.combo - 1) * 50;
+  p.score += gain;
+  p.lines += n;
+  p.power = Math.min(100, p.power + [0, 20, 50, 80, 100][Math.min(n, 4)]);
+
+  // Time stealing: up to 10 seconds from the opponent's next turn.
+  let steal = [0, 0, 3, 5, 7][Math.min(n, 4)] || (match.combo > 1 ? 2 : 0);
+  steal = foe().out ? 0 : Math.min(steal, TURN - MIN_TURN - foe().stolen);
+  if (steal > 0) {
+    foe().stolen += steal;
+    match.time += steal * 1000;
+    floating(`⏱️ גנבת ${steal} שניות!`, COLS * CELL / 2, ROWS * CELL * 0.52, 28, '#6df2ff', 1.5);
+    tone(880, 0.3, 'sine', 1760, 0.12, 0.25);
+  }
+
+  const word = ['', 'יפה!', 'כפול!!', 'מטורף!!!', 'אגדי!!!!', 'בלתי אפשרי!'][Math.min(n, 5)];
+  floating(word, COLS * CELL / 2, ROWS * CELL * 0.32, 38 + n * 7, '#ffc93b', 1.3);
+  floating('+' + gain, COLS * CELL / 2, ROWS * CELL * 0.42, 30, '#fff4e6', 1.3);
+  if (match.combo > 1) floating(`🔥 קומבו ×${match.combo}`, COLS * CELL / 2, ROWS * CELL * 0.22, 30, '#ff6a2b', 1.3);
+
+  for (const r of full) {
+    p.board[r].forEach((cell, c) => {
+      for (let i = 0; i < 6; i++) {
+        fx.bits.push({
+          x: (c + 0.5) * CELL, y: (r + 0.5) * CELL, vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 480 - 40,
+          size: 6 + Math.random() * 12, angle: Math.random() * 6, spin: (Math.random() - 0.5) * 16,
+          life: 0.6 + Math.random() * 0.6, tile: TILES[cell.type][cell.tile],
+          spark: i === 0,
+        });
+      }
+    });
+  }
+  if (!$('calm').checked) { fx.shake = 6 + n * 5; fx.flash = Math.min(0.75, 0.3 + n * 0.15); }
+  celebrate(n, match.combo);
+  match.clearing = { rows: full, left: 320 };
+}
+
+function floating(text, x, y, size, color, life = 0.8) {
+  fx.texts.push({ text, x, y, size, color, life, max: life });
+}
+
+function finishClear() {
+  const p = me();
+  const kept = p.board.filter((_, r) => !match.clearing.rows.includes(r));
+  while (kept.length < ROWS) kept.unshift(Array(COLS).fill(null));
+  p.board = kept;
+  match.clearing = null;
+  spawn();
+}
+
+// Both players get the same number of turns: when player 1 is knocked out, player 2 still plays this round.
+function knockOut() {
+  const p = me();
+  p.out = true;
+  p.piece = null;
+  tone(400, 0.7, 'sawtooth', 50, 0.15);
+  buzz([200]);
+  if (match.turn === 0) { passTurn(); return; }
+  finishMatch();
+}
+
+function finishMatch() {
+  const [a, b] = match.players;
+  let win = null, why;
+  if (a.out && b.out) {
+    if (a.score !== b.score) win = a.score > b.score ? a : b;
+    why = 'שניכם נפסלתם באותו סבב, והניקוד הכריע.';
+  } else {
+    win = a.out ? b : a;
+    why = `${(a.out ? a : b).name} נפסל.`;
+  }
+  state = 'over';
+  updateHud();
+  $('winner').textContent = win ? `🏆 ${win.name} ניצח!` : '🤝 תיקו!';
+  $('result').textContent = `${why}\n${a.name}: ${a.score} (${a.lines} שורות) · ${b.name}: ${b.score} (${b.lines} שורות)`;
+  show('over');
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'square', f, 0.08, 0.6 + i * 0.13));
+}
+
+function endTurn() {
+  tone(660, 0.4, 'square', 220);
+  buzz([80]);
+  const p = me();
+  if (match.turn === 1 && foe().out) { finishMatch(); return; }
+  if (foe().out || !Object.values(ATTACKS).some((a) => p.power >= a.cost)) { passTurn(); return; }
+  state = 'attacks';
+  $('attackInfo').textContent = `${p.name}, יש לך ${p.power} כוח. בחר התקפה אחת על ${foe().name}:`;
+  $('attackList').replaceChildren(...Object.entries(ATTACKS).map(([key, attack]) => {
+    const b = document.createElement('button');
+    b.className = 'attack';
+    b.disabled = true;
+    const title = document.createElement('span'), text = document.createElement('small');
+    title.textContent = `${attack.name} (${attack.cost} כוח)`;
+    text.textContent = attack.text;
+    b.append(title, text);
+    b.onclick = () => {
+      p.power -= attack.cost;
+      foe().incoming = key;
+      tone(200, 0.35, 'sawtooth', 900, 0.1);
+      passTurn();
+    };
+    return b;
+  }));
+  show('attacks');
+  // A short wait so a swipe that was still going does not choose by accident.
+  $('skipBtn').disabled = true;
+  setTimeout(() => {
+    $('skipBtn').disabled = false;
+    [...$('attackList').children].forEach((b, i) => { b.disabled = p.power < Object.values(ATTACKS)[i].cost; });
+  }, 700);
+}
+
+function passTurn() {
+  if (match.turn === 1) match.round++;
+  match.turn = 1 - match.turn;
+  handoff();
+}
+
+function update(dt) {
+  clock += dt;
+  fx.shake = Math.max(0, fx.shake - dt * 45);
+  fx.flash = Math.max(0, fx.flash - dt * 2.5);
+  for (const b of fx.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 1100 * dt; b.angle += b.spin * dt; b.life -= dt; }
+  fx.bits = fx.bits.filter((b) => b.life > 0);
+  for (const t of fx.texts) { t.y -= 35 * dt; t.life -= dt; }
+  fx.texts = fx.texts.filter((t) => t.life > 0);
+
+  if (state === 'count') {
+    const before = Math.ceil(match.count / 1000);
+    match.count -= dt * 1000;
+    if (match.count <= 0) {
+      state = 'play';
+      tone(880, 0.2);
+      if (!me().piece) spawn();
+      else { me().piece.y = 0; match.fall = match.lockTime = match.resets = 0; if (!fits(me().board, me().piece.m, me().piece.x, 0)) knockOut(); }
+      updateHud();
+    } else if (Math.ceil(match.count / 1000) !== before) tone(440, 0.1);
+    return;
+  }
+  if (state !== 'play') return;
+
+  // The clock and the falling shape wait while lines explode.
+  if (match.clearing) {
+    match.clearing.left -= dt * 1000;
+    if (match.clearing.left <= 0) finishClear();
+    return;
+  }
+  const secondsBefore = Math.ceil(match.time / 1000);
+  match.time -= dt * 1000;
+  const seconds = Math.max(0, Math.ceil(match.time / 1000));
+  if (seconds !== secondsBefore) {
+    if (seconds <= 5 && seconds > 0) tone(1000, 0.06);
+    updateHud();
+  }
+  if (match.time <= 0) {
+    // A shape still in the air stays for the next turn and starts again from the top.
+    if (me().piece) me().piece.y = 0;
+    endTurn();
+    return;
+  }
+  const a = me().piece;
+  if (!a) return;
+  if (fits(me().board, a.m, a.x, a.y + 1)) {
+    match.fall += dt * 1000;
+    if (match.fall >= fallInterval()) down();
+  } else {
+    match.lockTime += dt * 1000;
+    if (match.lockTime >= LOCK_MS) lock();
+  }
+}
+
+function updateHud() {
+  const p = me();
+  $('who').textContent = p.name;
+  $('score').textContent = p.score;
+  const seconds = Math.max(0, Math.ceil(match.time / 1000)) || 0;
+  $('timer').textContent = seconds;
+  $('timer').classList.toggle('low', seconds <= 5);
+  $('power').textContent = p.power;
+  $('fill').style.width = p.power + '%';
+  const bits = [`סבב ${match.round}`];
+  if (match.effect && ATTACKS[match.effect]) bits.push('תחת התקפה: ' + ATTACKS[match.effect].name);
+  if (foe().stolen) bits.push(`⏱️ נגנבו ליריב ${foe().stolen} שנ׳`);
+  $('effects').textContent = bits.join(' · ');
+  nextCtx.clearRect(0, 0, 104, 104);
+  const type = upcoming(p), m = matrix(type);
+  const size = Math.min(30, 96 / Math.max(m.length, m[0].length));
+  m.forEach((row, r) => row.forEach((v, c) => {
+    if (v) nextCtx.drawImage(TILES[type][0], (104 - m[0].length * size) / 2 + c * size, (104 - m.length * size) / 2 + r * size, size, size);
+  }));
+}
+
+function draw() {
+  if (!match) return;
+  const p = me();
+  ctx.save();
+  ctx.clearRect(0, 0, COLS * CELL, ROWS * CELL);
+  if (fx.shake > 0 && !$('calm').checked) ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
+  ctx.fillStyle = 'rgba(255,200,160,.07)';
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) ctx.fillRect(c * CELL + CELL / 2 - 1, r * CELL + CELL / 2 - 1, 3, 3);
+
+  p.board.forEach((row, r) => row.forEach((cell, c) => {
+    if (cell) ctx.drawImage(TILES[cell.type][cell.tile], c * CELL, r * CELL);
+  }));
+  if (match.clearing) {
+    ctx.fillStyle = `rgba(255,244,200,${$('calm').checked ? 0.4 : match.clearing.left / 320})`;
+    for (const r of match.clearing.rows) ctx.fillRect(0, r * CELL, COLS * CELL, CELL);
+  }
+
+  const a = p.piece;
+  if (a && state === 'play') {
+    const ghost = landingY();
+    a.m.forEach((row, r) => row.forEach((v, c) => {
+      if (!v) return;
+      ctx.strokeStyle = 'rgba(255,244,230,.5)';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 2;
+      ctx.strokeRect((a.x + c) * CELL + 4, (ghost + r) * CELL + 4, CELL - 8, CELL - 8);
+      ctx.setLineDash([]);
+      ctx.drawImage(TILES[a.type][(r + c) % 3], (a.x + c) * CELL, (a.y + r) * CELL);
+    }));
+  }
+
+  if (match.effect === 'fog' && (state === 'play' || state === 'count' || state === 'paused')) {
+    const top = ROWS * CELL * 0.5;
+    const grad = ctx.createLinearGradient(0, top, 0, top + CELL * 2);
+    grad.addColorStop(0, 'rgba(170,175,190,0)');
+    grad.addColorStop(1, 'rgba(170,175,190,.93)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, top, COLS * CELL, ROWS * CELL - top);
+    ctx.fillStyle = 'rgba(225,230,240,.22)';
+    for (let i = 0; i < 9; i++) {
+      ctx.beginPath();
+      ctx.arc((i * 97 + clock * 25) % (COLS * CELL + 120) - 60, top + CELL * 2 + (i * 53) % (CELL * 5), 45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  for (const b of fx.bits) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.angle);
+    ctx.globalAlpha = Math.min(1, b.life * 2.5);
+    if (b.spark) { ctx.fillStyle = '#ffe27a'; ctx.fillRect(-3, -3, 6, 6); }
+    else {
+      ctx.beginPath();
+      ctx.moveTo(0, -b.size); ctx.lineTo(b.size * 0.8, b.size * 0.6); ctx.lineTo(-b.size * 0.7, b.size * 0.4);
+      ctx.clip();
+      ctx.drawImage(b.tile, -b.size, -b.size, b.size * 2, b.size * 2);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+
+  if (fx.flash > 0) {
+    ctx.fillStyle = `rgba(255,230,170,${fx.flash})`;
+    ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.direction = 'rtl';
+  ctx.lineJoin = 'round';
+  for (const t of fx.texts) {
+    const pop = 1 + Math.max(0, t.life - t.max + 0.18) * 3;
+    ctx.globalAlpha = Math.min(1, t.life * 3);
+    ctx.direction = t.text.startsWith('+') ? 'ltr' : 'rtl';
+    ctx.font = `900 ${t.size * pop}px system-ui, sans-serif`;
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#2a0d04';
+    ctx.strokeText(t.text, t.x, t.y, COLS * CELL - 8);
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.text, t.x, t.y, COLS * CELL - 8);
+  }
+  ctx.globalAlpha = 1;
+  if (state === 'count') {
+    ctx.font = '900 150px system-ui, sans-serif';
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = '#2a0d04';
+    const n = String(Math.max(1, Math.ceil(match.count / 1000)));
+    ctx.strokeText(n, COLS * CELL / 2, ROWS * CELL / 2);
+    ctx.fillStyle = '#ffc93b';
+    ctx.fillText(n, COLS * CELL / 2, ROWS * CELL / 2);
+  }
+}
+
+function fit() {
+  const stage = $('stage');
+  const scale = Math.min((stage.clientWidth - 4) / (COLS * CELL), (stage.clientHeight - 4) / (ROWS * CELL));
+  if (scale <= 0) return;
+  const ratio = window.devicePixelRatio || 1;
+  boardEl.style.width = COLS * CELL * scale + 'px';
+  boardEl.style.height = ROWS * CELL * scale + 'px';
+  boardEl.width = Math.round(COLS * CELL * scale * ratio);
+  boardEl.height = Math.round(ROWS * CELL * scale * ratio);
+  ctx.setTransform(boardEl.width / (COLS * CELL), 0, 0, boardEl.height / (ROWS * CELL), 0, 0);
+}
+
+// ---------- swipes ----------
+let touch = null;
+const game = $('game');
+game.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button') || state !== 'play' || touch) return;
+  game.setPointerCapture(e.pointerId);
+  match.gestureDone = false;
+  const now = performance.now();
+  touch = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, time: now, axis: null, trail: [[now, e.clientY]] };
+});
+game.addEventListener('pointermove', (e) => {
+  if (!touch || e.pointerId !== touch.id) return;
+  const now = performance.now();
+  touch.trail.push([now, e.clientY]);
+  while (touch.trail.length > 2 && now - touch.trail[0][0] > 100) touch.trail.shift();
+  // A gesture that already placed a shape must not also move the next one.
+  if (state !== 'play' || match.gestureDone || match.clearing || !me().piece) return;
+  const step = Math.max(18, boardEl.getBoundingClientRect().width / COLS * 0.85);
+  const totalX = e.clientX - touch.startX, totalY = e.clientY - touch.startY;
+  if (!touch.axis && Math.hypot(totalX, totalY) > 10) touch.axis = Math.abs(totalX) > Math.abs(totalY) ? 'x' : 'y';
+  if (touch.axis === 'x') {
+    while (Math.abs(e.clientX - touch.x) >= step) {
+      const dir = Math.sign(e.clientX - touch.x);
+      move(dir);
+      touch.x += dir * step;
+    }
+  } else if (touch.axis === 'y' && speed() < 0.7) {
+    while (e.clientY - touch.y >= step) { down(); touch.y += step; }
+  }
+});
+// Finger speed downward over the last 100 ms, in pixels per ms.
+function speed() {
+  const [first, last] = [touch.trail[0], touch.trail[touch.trail.length - 1]];
+  return (last[1] - first[1]) / Math.max(16, last[0] - first[0]);
+}
+function release(e) {
+  if (!touch || e.pointerId !== touch.id) return;
+  const t = touch;
+  touch.trail.push([performance.now(), e.clientY]);
+  while (touch.trail.length > 2 && performance.now() - touch.trail[0][0] > 100) touch.trail.shift();
+  const flick = speed() > 0.7;
+  touch = null;
+  if (e.type === 'pointercancel' || state !== 'play' || match.gestureDone || match.clearing || !me().piece) return;
+  const dx = e.clientX - t.startX, dy = e.clientY - t.startY;
+  if (!t.axis && performance.now() - t.time < 350) rotate();
+  else if (t.axis === 'y' && flick && dy > 40 && dy > Math.abs(dx)) hardDrop();
+}
+game.addEventListener('pointerup', release);
+game.addEventListener('pointercancel', release);
+
+addEventListener('keydown', (e) => {
+  if (state !== 'play' || match.clearing || !me().piece) return;
+  const keys = { ArrowLeft: () => move(-1), ArrowRight: () => move(1), ArrowUp: rotate, ArrowDown: down, ' ': hardDrop };
+  if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
+});
+
+let pausedFrom = null;
+function pause() {
+  if (state !== 'play' && state !== 'count') return;
+  pausedFrom = state;
+  state = 'paused';
+  show('paused');
+}
+$('pauseBtn').onclick = pause;
+$('resumeBtn').onclick = () => { state = pausedFrom; show(null); };
+$('quitBtn').onclick = $('homeBtn').onclick = () => { state = 'menu'; show('menu'); };
+$('startBtn').onclick = $('againBtn').onclick = newMatch;
+$('readyBtn').onclick = beginTurn;
+$('skipBtn').onclick = passTurn;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('resize', fit);
+addEventListener('pointerdown', () => {
+  const Ctor = window.AudioContext || window.webkitAudioContext;
+  if (!audio && Ctor) audio = new Ctor();
+  if (audio && audio.state === 'suspended') audio.resume();
+});
+$('calm').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  if (state !== 'paused') update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
