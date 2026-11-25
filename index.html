@@ -40,7 +40,6 @@ header b { display: block; font-size: 15px; }
 #timer { font-size: 38px; font-weight: 900; min-width: 2.2em; text-align: center; font-variant-numeric: tabular-nums; }
 #timer.low { color: #ff3b3b; }
 .side { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
-.side canvas { width: 52px; height: 52px; background: var(--panel); border-radius: 6px; }
 .side button { padding: 6px 10px; }
 .meterRow { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
 .meter { flex: 1; height: 12px; background: var(--panel); border-radius: 6px; overflow: hidden; }
@@ -48,6 +47,69 @@ header b { display: block; font-size: 15px; }
 #effects { min-height: 18px; text-align: center; font-size: 13px; color: var(--gold); font-weight: 700; }
 #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 #board { background: #0a0807; outline: 2px solid var(--line); }
+#board.high { outline-color: #ff3b2b; animation: high 1s ease-in-out infinite; }
+@keyframes high { 50% { box-shadow: 0 0 22px 5px #ff3b2b; } }
+#stage { direction: ltr; gap: 8px; }
+#sidePanel { width: 64px; align-self: flex-start; display: flex; flex-direction: column; align-items: center; gap: 8px; direction: rtl; }
+.box { width: 64px; padding: 6px 2px; background: var(--panel); border: 2px solid var(--line); border-radius: 8px; text-align: center; font-size: 13px; font-weight: 800; }
+.num { display: block; font-size: 22px; direction: ltr; }
+#nextBox { border-color: var(--gold); }
+#next { width: 54px; height: 54px; display: block; margin: 2px auto 0; }
+#next.pop { animation: pop .35s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes pop { from { transform: scale(.3) rotate(-25deg); } }
+#score { display: inline-block; }
+#score.bump { animation: bump .35s; }
+@keyframes bump { 40% { transform: scale(1.45); color: #fff; } }
+#timer.low { animation: beat 1s ease-out infinite; }
+@keyframes beat { 0% { transform: scale(1.5); } 40% { transform: scale(1); } }
+#timer.gain { animation: gain .8s; }
+@keyframes gain { 30% { transform: scale(1.5); color: #6df2ff; text-shadow: 0 0 18px #6df2ff; } }
+
+/* last 5 seconds: the whole screen turns red once a second (never faster, for light-sensitive players) */
+#danger { position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: 0; }
+#danger.on { opacity: 1; box-shadow: inset 0 0 60px 18px rgba(255, 20, 20, .8); }
+#danger.pulse::after { content: ""; position: absolute; inset: 0; background: #ff1010; opacity: 0; animation: red .85s ease-out; }
+@keyframes red { 0% { opacity: .1; } 18% { opacity: .46; } 100% { opacity: 0; } }
+
+#popup { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.combo { position: absolute; text-align: center; font-weight: 900; direction: rtl; animation: combo 1.25s forwards; }
+.combo::before { content: ""; position: absolute; left: 50%; top: 50%; width: 340px; height: 340px; margin: -170px; z-index: -1; border-radius: 50%;
+  background: repeating-conic-gradient(var(--c) 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(#000 20%, transparent 68%); mask: radial-gradient(#000 20%, transparent 68%); animation: spin 1.25s linear forwards; }
+.combo b { display: block; font-size: 96px; line-height: 1; direction: ltr; color: var(--c); -webkit-text-stroke: 3px #2a0d04; text-shadow: 0 7px 0 #2a0d04; }
+.combo span { display: block; font-size: 36px; color: #fff; text-shadow: 0 4px 0 #2a0d04; }
+@keyframes combo { 0% { transform: scale(.1) rotate(-30deg); opacity: 0; } 18% { transform: scale(1.3) rotate(8deg); opacity: 1; } 30% { transform: scale(1) rotate(-4deg); } 75% { transform: scale(1.05) rotate(0deg); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+@keyframes spin { to { transform: rotate(160deg); } }
+.banner { position: absolute; top: 24%; width: 100%; padding: 14px; text-align: center; direction: rtl; font-size: 30px; font-weight: 900; background: linear-gradient(90deg, transparent, #7a1020 18%, #7a1020 82%, transparent); animation: banner 2s forwards; }
+@keyframes banner { 0% { transform: translateX(110%); } 14%, 82% { transform: translateX(0); } 100% { transform: translateX(-110%); } }
+
+/* page transition: a wall of cracked bricks builds up, the page changes behind it, and it falls apart */
+#wipe { position: fixed; inset: 0; z-index: 8; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(11, 1fr); direction: ltr; overflow: hidden; }
+#wipe i { background-size: 100% 100%; transform: translateY(-110vh); transition: transform .26s cubic-bezier(.3, .7, .4, 1.15), opacity .26s; }
+#wipe.cover i { transform: scale(1.03); }
+#wipe.leave i { transform: translateY(110vh) rotate(35deg); transition: transform .4s cubic-bezier(.5, 0, 1, .6); }
+#wipeText { position: absolute; top: 50%; left: 12px; right: 12px; z-index: 1; direction: rtl; text-align: center; font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 4px 0 #000, 0 0 16px #000; transform: translateY(-50%) scale(0); transition: transform .25s cubic-bezier(.2, 1.8, .4, 1); }
+#wipe.cover #wipeText { transform: translateY(-50%) scale(1); }
+#wipeText:not(:empty) { background: rgba(20, 10, 8, .88); border: 3px solid var(--gold); border-radius: 12px; padding: 14px 8px; }
+
+.screen:not([hidden]) { animation: screenIn .35s ease-out; }
+.screen:not([hidden]) > * { animation: rise .45s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+.screen:not([hidden]) > :nth-child(2) { animation-delay: .06s; }
+.screen:not([hidden]) > :nth-child(3) { animation-delay: .12s; }
+.screen:not([hidden]) > :nth-child(4) { animation-delay: .18s; }
+.screen:not([hidden]) > :nth-child(n+5) { animation-delay: .24s; }
+@keyframes screenIn { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(30px) scale(.9); } }
+#handoff:not([hidden]) > #readyBtn { animation: rise .45s .24s backwards, ready 1.2s .8s ease-in-out infinite; }
+@keyframes ready { 50% { box-shadow: 0 0 24px 4px var(--hot); } }
+
+body.calm .combo::before { display: none; }
+body.calm .combo { animation-name: soft; }
+@keyframes soft { 0% { opacity: 0; } 15%, 75% { opacity: 1; } 100% { opacity: 0; } }
+body.calm #wipe i { transform: none; opacity: 0; transition: opacity .25s; }
+body.calm #wipe.cover i { opacity: 1; }
+body.calm #wipe.leave i { transform: none; opacity: 0; }
+body.calm #timer.low, body.calm #board.high, body.calm .screen > *, body.calm .banner { animation: none; }
+body.calm #handoff > #readyBtn { animation: none; }
 </style>
 </head>
 <body>
@@ -56,12 +118,22 @@ header b { display: block; font-size: 15px; }
   <header>
     <div><b id="who"></b><span id="score">0</span></div>
     <div id="timer">30</div>
-    <div class="side"><canvas id="next" width="104" height="104" aria-label="הצורה הבאה"></canvas><button id="pauseBtn" aria-label="השהיה">⏸</button></div>
+    <div class="side"><button id="pauseBtn" aria-label="השהיה">⏸</button></div>
   </header>
   <div class="meterRow"><span>⚡ כוח</span><div class="meter"><div id="fill"></div></div><span id="power">0</span></div>
   <div id="effects"></div>
-  <div id="stage"><canvas id="board"></canvas></div>
+  <div id="stage">
+    <canvas id="board"></canvas>
+    <aside id="sidePanel">
+      <div id="nextBox" class="box">הבא<canvas id="next" width="104" height="104" aria-label="הצורה הבאה"></canvas></div>
+      <div class="box">קומבו<span id="comboCount" class="num" style="color:var(--hot)">×0</span></div>
+      <div class="box">שורות<span id="lineCount" class="num" style="color:var(--gold)">0</span></div>
+    </aside>
+  </div>
 </div>
+<div id="danger"></div>
+<div id="popup"></div>
+<div id="wipe" hidden><div id="wipeText"></div></div>
 
 <section id="menu" class="screen" dir="rtl">
   <h1>דו-קרב בלוקים</h1>
@@ -69,6 +141,8 @@ header b { display: block; font-size: 15px; }
   <input id="name0" type="text" maxlength="12" placeholder="שם שחקן 1" aria-label="שם שחקן 1">
   <input id="name1" type="text" maxlength="12" placeholder="שם שחקן 2" aria-label="שם שחקן 2">
   <button id="startBtn" class="big">⚔️ להתחיל קרב</button>
+  <button id="installBtn" hidden>📲 להוריד כאפליקציה</button>
+  <p id="installHelp" role="status" hidden></p>
   <ul>
     <li>👆 הקשה: סיבוב</li>
     <li>↔️ גרירה לצדדים: הזזה</li>
@@ -216,8 +290,10 @@ function newPlayer(name) {
 }
 function newMatch() {
   const names = [0, 1].map((i) => $('name' + i).value.trim() || 'שחקן ' + (i + 1));
-  match = { players: names.map(newPlayer), turn: 0, round: 1, queue: [] };
-  handoff();
+  wipe('⚔️ קרב!', () => {
+    match = { players: names.map(newPlayer), turn: 0, round: 1, queue: [] };
+    handoff();
+  });
 }
 const me = () => match.players[match.turn];
 const foe = () => match.players[1 - match.turn];
@@ -251,6 +327,98 @@ function spawn() {
   else updateHud();
 }
 
+let wiping = false;
+const wipeEl = $('wipe');
+const bricks = Array.from({ length: 66 }, (_, i) => {
+  const b = document.createElement('i');
+  b.style.backgroundImage = `url(${TILES[(i * 5 + Math.floor(i / 6)) % CURSED][i % 3].toDataURL()})`;
+  wipeEl.append(b);
+  return b;
+});
+// Changes the page behind a wall of bricks. Nothing runs and no touch counts until the wall is gone.
+function wipe(text, change, hold = 250) {
+  if (wiping) return;
+  wiping = true;
+  state = 'wipe';
+  clearEffects();
+  $('wipeText').textContent = text;
+  // the bottom row moves first
+  const stagger = () => bricks.forEach((b, i) => {
+    b.style.transitionDelay = (10 - Math.floor(i / 6)) * 18 + Math.random() * 60 + 'ms';
+  });
+  wipeEl.hidden = false;
+  wipeEl.className = '';
+  void wipeEl.offsetWidth;
+  stagger();
+  wipeEl.className = 'cover';
+  tone(120, 0.35, 'sawtooth', 520, 0.07);
+  tone(90, 0.12, 'square', 45, 0.14, 0.33);
+  setTimeout(() => {
+    change();
+    // the next state waits until the bricks have fallen
+    const after = state;
+    state = 'wipe';
+    stagger();
+    wipeEl.className = 'leave';
+    tone(500, 0.3, 'triangle', 80, 0.08);
+    setTimeout(() => { wipeEl.hidden = true; wiping = false; state = after; }, 650);
+  }, 500 + hold);
+}
+
+function popup(className, text, ms, color) {
+  const el = document.createElement('div');
+  el.className = className;
+  if (color) el.style.setProperty('--c', color);
+  el.textContent = text;
+  $('popup').append(el);
+  setTimeout(() => el.remove(), ms);
+  return el;
+}
+function comboPopup(combo) {
+  const color = ['#ffc93b', '#ff6a2b', '#ff2f6d', '#b15cff', '#4de8ff'][Math.min(combo - 2, 4)];
+  const el = popup('combo', '', 1250, color);
+  const big = document.createElement('b'), word = document.createElement('span');
+  big.textContent = '×' + combo;
+  word.textContent = combo >= 5 ? 'קומבו אש! 🔥' : 'קומבו!';
+  el.append(big, word);
+}
+function clearEffects() {
+  $('popup').replaceChildren();
+  $('danger').className = '';
+}
+// Called once for every second that passes in the last five.
+function alarm(seconds) {
+  const el = $('danger');
+  el.className = 'on';
+  if (!$('calm').checked) { void el.offsetWidth; el.className = 'on pulse'; }
+  tone(95, 0.14, 'sine', 55, 0.3);
+  tone(95, 0.14, 'sine', 55, 0.22, 0.2);
+  tone(1000 + (5 - seconds) * 120, 0.07);
+  buzz([30, 120, 30]);
+  floating(String(seconds), COLS * CELL / 2, ROWS * CELL * 0.14, 90, '#ff4a3d', 0.7);
+}
+function dust(a) {
+  a.m.forEach((row, r) => row.forEach((v, c) => {
+    if (!v || (a.m[r + 1] && a.m[r + 1][c])) return;
+    for (let i = 0; i < 6; i++) {
+      fx.bits.push({ x: (a.x + c + Math.random()) * CELL, y: (a.y + r + 1) * CELL, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 200,
+        size: 3, angle: 0, spin: 0, life: 0.25 + Math.random() * 0.25, spark: true });
+    }
+  }));
+}
+function confetti() {
+  for (let i = 0; i < 160; i++) {
+    const type = Math.floor(Math.random() * CURSED);
+    fx.bits.push({ x: Math.random() * COLS * CELL, y: -Math.random() * ROWS * CELL, vx: (Math.random() - 0.5) * 90, vy: Math.random() * 100,
+      size: 7 + Math.random() * 10, angle: Math.random() * 6, spin: (Math.random() - 0.5) * 10, life: 3 + Math.random() * 2, tile: TILES[type][0] });
+  }
+}
+function restart(el, className) {
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
+}
+
 function show(name) {
   for (const id of ['menu', 'handoff', 'attacks', 'paused', 'over']) $(id).hidden = id !== name;
 }
@@ -280,12 +448,13 @@ function beginTurn() {
   match.combo = 0;
   match.count = 3000;
   match.clearing = null;
-  fx.bits = []; fx.texts = []; fx.shake = fx.flash = 0;
+  fx.bits = []; fx.texts = []; fx.shake = fx.flash = 0; fx.trail = null;
   state = 'count';
   show(null);
   updateHud();
   fit();
   tone(440, 0.1);
+  if (match.effect) popup('banner', ATTACKS[match.effect].name + '!', 2000);
 }
 
 function fallInterval() {
@@ -323,7 +492,10 @@ function down() {
   return true;
 }
 function hardDrop() {
+  const a = me().piece, from = a.y;
   while (down());
+  if (a.y > from) fx.trail = { a, from, to: a.y, life: 0.2 };
+  dust(a);
   fx.shake = Math.max(fx.shake, 4);
   lock();
 }
@@ -363,6 +535,8 @@ function scoreLines(full) {
   if (steal > 0) {
     foe().stolen += steal;
     match.time += steal * 1000;
+    restart($('timer'), 'gain');
+    if (match.time > 5000) $('danger').className = '';
     floating(`⏱️ גנבת ${steal} שניות!`, COLS * CELL / 2, ROWS * CELL * 0.52, 28, '#6df2ff', 1.5);
     tone(880, 0.3, 'sine', 1760, 0.12, 0.25);
   }
@@ -370,7 +544,8 @@ function scoreLines(full) {
   const word = ['', 'יפה!', 'כפול!!', 'מטורף!!!', 'אגדי!!!!', 'בלתי אפשרי!'][Math.min(n, 5)];
   floating(word, COLS * CELL / 2, ROWS * CELL * 0.32, 38 + n * 7, '#ffc93b', 1.3);
   floating('+' + gain, COLS * CELL / 2, ROWS * CELL * 0.42, 30, '#fff4e6', 1.3);
-  if (match.combo > 1) floating(`🔥 קומבו ×${match.combo}`, COLS * CELL / 2, ROWS * CELL * 0.22, 30, '#ff6a2b', 1.3);
+  if (match.combo > 1) comboPopup(match.combo);
+  if (p.board.every((row, r) => full.includes(r) || !row.some(Boolean))) floating('✨ לוח נקי! ✨', COLS * CELL / 2, ROWS * CELL * 0.68, 44, '#6df2ff', 1.6);
 
   for (const r of full) {
     p.board[r].forEach((cell, c) => {
@@ -409,8 +584,7 @@ function knockOut() {
   p.piece = null;
   tone(400, 0.7, 'sawtooth', 50, 0.15);
   buzz([200]);
-  if (match.turn === 0) { passTurn(); return; }
-  finishMatch();
+  wipe(`💀 ${p.name} נפסל!`, match.turn === 0 ? passTurn : finishMatch, 900);
 }
 
 function finishMatch() {
@@ -428,6 +602,8 @@ function finishMatch() {
   $('winner').textContent = win ? `🏆 ${win.name} ניצח!` : '🤝 תיקו!';
   $('result').textContent = `${why}\n${a.name}: ${a.score} (${a.lines} שורות) · ${b.name}: ${b.score} (${b.lines} שורות)`;
   show('over');
+  fx.bits = []; fx.texts = []; fx.flash = fx.shake = 0;
+  if (win) confetti();
   [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'square', f, 0.08, 0.6 + i * 0.13));
 }
 
@@ -435,8 +611,14 @@ function endTurn() {
   tone(660, 0.4, 'square', 220);
   buzz([80]);
   const p = me();
-  if (match.turn === 1 && foe().out) { finishMatch(); return; }
-  if (foe().out || !Object.values(ATTACKS).some((a) => p.power >= a.cost)) { passTurn(); return; }
+  let next = openAttacks;
+  if (match.turn === 1 && foe().out) next = finishMatch;
+  else if (foe().out || !Object.values(ATTACKS).some((a) => p.power >= a.cost)) next = passTurn;
+  wipe('⏰ נגמר הזמן!', next, 450);
+}
+
+function openAttacks() {
+  const p = me();
   state = 'attacks';
   $('attackInfo').textContent = `${p.name}, יש לך ${p.power} כוח. בחר התקפה אחת על ${foe().name}:`;
   $('attackList').replaceChildren(...Object.entries(ATTACKS).map(([key, attack]) => {
@@ -451,7 +633,7 @@ function endTurn() {
       p.power -= attack.cost;
       foe().incoming = key;
       tone(200, 0.35, 'sawtooth', 900, 0.1);
-      passTurn();
+      wipe(attack.name + '!', passTurn, 450);
     };
     return b;
   }));
@@ -474,6 +656,7 @@ function update(dt) {
   clock += dt;
   fx.shake = Math.max(0, fx.shake - dt * 45);
   fx.flash = Math.max(0, fx.flash - dt * 2.5);
+  if (fx.trail && (fx.trail.life -= dt) <= 0) fx.trail = null;
   for (const b of fx.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 1100 * dt; b.angle += b.spin * dt; b.life -= dt; }
   fx.bits = fx.bits.filter((b) => b.life > 0);
   for (const t of fx.texts) { t.y -= 35 * dt; t.life -= dt; }
@@ -485,6 +668,7 @@ function update(dt) {
     if (match.count <= 0) {
       state = 'play';
       tone(880, 0.2);
+      floating('קדימה!', COLS * CELL / 2, ROWS * CELL * 0.45, 66, '#ffc93b', 0.9);
       if (!me().piece) spawn();
       else { me().piece.y = 0; match.fall = match.lockTime = match.resets = 0; if (!fits(me().board, me().piece.m, me().piece.x, 0)) knockOut(); }
       updateHud();
@@ -503,8 +687,9 @@ function update(dt) {
   match.time -= dt * 1000;
   const seconds = Math.max(0, Math.ceil(match.time / 1000));
   if (seconds !== secondsBefore) {
-    if (seconds <= 5 && seconds > 0) tone(1000, 0.06);
     updateHud();
+    if (seconds <= 5 && seconds > 0) alarm(seconds);
+    else $('danger').className = '';
   }
   if (match.time <= 0) {
     // A shape still in the air stays for the next turn and starts again from the top.
@@ -523,10 +708,18 @@ function update(dt) {
   }
 }
 
+let shownScore = '', shownNext = '';
 function updateHud() {
   const p = me();
   $('who').textContent = p.name;
-  $('score').textContent = p.score;
+  const score = match.turn + ':' + p.score;
+  if (score !== shownScore) { shownScore = score; $('score').textContent = p.score; restart($('score'), 'bump'); }
+  $('comboCount').textContent = '×' + (match.combo || 0);
+  $('lineCount').textContent = p.lines;
+  // something is in the top 5 rows
+  boardEl.classList.toggle('high', p.board.slice(0, 5).some((row) => row.some(Boolean)));
+  const nextKey = `${match.turn}-${p.index}-${p.cursedWaiting}`;
+  if (nextKey !== shownNext) { shownNext = nextKey; restart($('next'), 'pop'); }
   const seconds = Math.max(0, Math.ceil(match.time / 1000)) || 0;
   $('timer').textContent = seconds;
   $('timer').classList.toggle('low', seconds <= 5);
@@ -561,6 +754,14 @@ function draw() {
     for (const r of match.clearing.rows) ctx.fillRect(0, r * CELL, COLS * CELL, CELL);
   }
 
+  if (fx.trail && state === 'play') {
+    const t = fx.trail;
+    ctx.fillStyle = `rgba(255,220,160,${Math.max(0, t.life) * 1.6})`;
+    t.a.m[0].forEach((_, c) => {
+      if (t.a.m.some((row) => row[c])) ctx.fillRect((t.a.x + c) * CELL + 6, t.from * CELL, CELL - 12, (t.to - t.from) * CELL);
+    });
+  }
+
   const a = p.piece;
   if (a && state === 'play') {
     const ghost = landingY();
@@ -575,7 +776,7 @@ function draw() {
     }));
   }
 
-  if (match.effect === 'fog' && (state === 'play' || state === 'count' || state === 'paused')) {
+  if (match.effect === 'fog' && (state === 'play' || state === 'count' || state === 'paused' || state === 'wipe')) {
     const top = ROWS * CELL * 0.5;
     const grad = ctx.createLinearGradient(0, top, 0, top + CELL * 2);
     grad.addColorStop(0, 'rgba(170,175,190,0)');
@@ -639,7 +840,7 @@ function draw() {
 
 function fit() {
   const stage = $('stage');
-  const scale = Math.min((stage.clientWidth - 4) / (COLS * CELL), (stage.clientHeight - 4) / (ROWS * CELL));
+  const scale = Math.min((stage.clientWidth - 76) / (COLS * CELL), (stage.clientHeight - 4) / (ROWS * CELL));
   if (scale <= 0) return;
   const ratio = window.devicePixelRatio || 1;
   boardEl.style.width = COLS * CELL * scale + 'px';
@@ -710,14 +911,15 @@ function pause() {
   if (state !== 'play' && state !== 'count') return;
   pausedFrom = state;
   state = 'paused';
+  $('danger').className = '';
   show('paused');
 }
 $('pauseBtn').onclick = pause;
 $('resumeBtn').onclick = () => { state = pausedFrom; show(null); };
-$('quitBtn').onclick = $('homeBtn').onclick = () => { state = 'menu'; show('menu'); };
+$('quitBtn').onclick = $('homeBtn').onclick = () => wipe('', () => { state = 'menu'; show('menu'); }, 0);
 $('startBtn').onclick = $('againBtn').onclick = newMatch;
-$('readyBtn').onclick = beginTurn;
-$('skipBtn').onclick = passTurn;
+$('readyBtn').onclick = () => wipe(`${me().name}, תורך!`, beginTurn);
+$('skipBtn').onclick = () => wipe('שומרים כוח 💪', passTurn);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('resize', fit);
 addEventListener('pointerdown', () => {
@@ -726,6 +928,34 @@ addEventListener('pointerdown', () => {
   if (audio && audio.state === 'suspended') audio.resume();
 });
 $('calm').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const applyCalm = () => document.body.classList.toggle('calm', $('calm').checked);
+$('calm').onchange = applyCalm;
+applyCalm();
+
+// ---------- install as an app ----------
+// Only the website has a manifest; the private preview cannot be installed, so it shows no button.
+const installable = Boolean(document.querySelector('link[rel="manifest"]'));
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+$('installBtn').hidden = !installable || standalone;
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+addEventListener('appinstalled', () => { $('installBtn').hidden = $('installHelp').hidden = true; });
+$('installBtn').onclick = async () => {
+  if (installPrompt) {
+    const prompt = installPrompt;
+    installPrompt = null; // the browser lets each prompt be used once
+    prompt.prompt();
+    return;
+  }
+  // No install window from this browser (iPhone, a browser inside another app): explain the manual way.
+  $('installHelp').textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    ? 'באייפון: פותחים ב-Safari, לוחצים על כפתור השיתוף ואז "הוסף למסך הבית".'
+    : 'לוחצים על תפריט ⋮ בדפדפן ואז "התקנת אפליקציה" או "הוספה למסך הבית". אם האפשרות לא מופיעה, פותחים את הקישור ב-Chrome. ייתכן שהמשחק כבר מותקן.';
+  $('installHelp').hidden = false;
+};
 
 let last = performance.now();
 function frame(now) {
