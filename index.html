@@ -1278,7 +1278,7 @@ function onStart(code, host) {
       }
     } catch (e) { /* next round */ }
     onCheck();
-    o.poll = setTimeout(poll, window.SHAL_FETCH ? 250 : 600);
+    o.poll = setTimeout(poll, window.SHAL_FETCH ? 250 : 800);
   };
   poll();
   ON.hb = setInterval(() => { if (ON === o && o.started && !o.over && match && match.turn === o.me && state !== 'play' && state !== 'count') fbPost(o.topic, { ty: 'hb' }); }, 10000);
