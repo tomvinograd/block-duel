@@ -168,6 +168,14 @@ body.calm #ko .siren { animation: none; box-shadow: inset 0 0 70px 24px #a30d12;
 body.calm #ko .lamp, body.calm #ko .woo, body.calm #ko .stamp, body.calm #ko i, body.calm #rain i, body.calm .logo h1 span { animation: none; }
 body.calm #ko i, body.calm #rain { display: none; }
 body.calm .badge { animation-name: soft; }
+
+/* online */
+#menu #onlineBtn { font-size: 20px; padding: 14px; border-radius: 16px; background: linear-gradient(180deg, #2f8fb0, #155a78); border-color: #4de8ff; box-shadow: 0 5px 0 #0b3346, 0 0 20px rgba(77, 232, 255, .4); }
+.code { font-size: 44px; font-weight: 900; letter-spacing: 8px; direction: ltr; color: var(--gold); background: #000; border: 2px dashed var(--gold); border-radius: 12px; padding: 8px; }
+.row2 { display: flex; gap: 8px; } .row2 > input { flex: 1; min-width: 0; } .row2 > button { flex: 0 0 auto; }
+#onMsg { color: var(--gold); font-weight: 700; min-height: 1.5em; white-space: pre-line; }
+#watchTag { position: fixed; top: calc(118px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 4; padding: 5px 14px; border-radius: 999px; background: rgba(21, 90, 120, .92);
+  border: 2px solid #4de8ff; font-weight: 900; font-size: 15px; white-space: nowrap; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -192,6 +200,7 @@ body.calm .badge { animation-name: soft; }
 <div id="danger"></div>
 <div id="popup"></div>
 <div id="ko" hidden></div>
+<div id="watchTag" hidden></div>
 <div id="wipe" hidden><div id="wipeText"></div></div>
 
 <section id="menu" class="screen" dir="rtl">
@@ -206,6 +215,7 @@ body.calm .badge { animation-name: soft; }
     <label class="fighter two"><span>❄️</span><input id="name1" type="text" maxlength="12" placeholder="שחקן 2" aria-label="שם שחקן 2"></label>
   </div>
   <button id="startBtn" class="big">⚔️ להתחיל קרב</button>
+  <button id="onlineBtn">🌐 קרב אונליין - כל אחד בטלפון שלו</button>
   <button id="installBtn" hidden>📲 להוריד כאפליקציה</button>
   <p id="installHelp" role="status" hidden></p>
   <details>
@@ -227,8 +237,19 @@ body.calm .badge { animation-name: soft; }
   </div>
 </section>
 
+<section id="online" class="screen" dir="rtl" hidden>
+  <h2>🌐 קרב אונליין</h2>
+  <p>כל אחד משחק בטלפון שלו. בזמן התור של היריב רואים את הלוח שלו בשידור חי.</p>
+  <input id="onName" type="text" maxlength="12" placeholder="השם שלך" aria-label="השם שלך">
+  <button id="onCreate" class="big">🆕 פתיחת חדר</button>
+  <div class="row2"><input id="onCode" type="text" maxlength="5" placeholder="קוד חדר" aria-label="קוד חדר" style="direction:ltr;text-transform:uppercase"><button id="onJoin">הצטרפות</button></div>
+  <div id="onRoom" hidden><p>שלחו לחבר את הקוד או את הקישור:</p><div id="onCodeShow" class="code"></div><button id="onShare" style="margin-top:10px;width:100%">📤 שליחת הזמנה</button></div>
+  <p id="onMsg"></p>
+  <button id="onBack">חזרה לתפריט</button>
+</section>
+
 <section id="handoff" class="screen" dir="rtl" hidden>
-  <p>תעבירו את הטלפון אל</p>
+  <p id="handTop">תעבירו את הטלפון אל</p>
   <h1 id="handName"></h1>
   <p id="handInfo"></p>
   <p id="notice"></p>
@@ -362,7 +383,7 @@ function newPlayer(name) {
 function newMatch() {
   const names = [0, 1].map((i) => $('name' + i).value.trim() || 'שחקן ' + (i + 1));
   wipe('⚔️ קרב!', () => {
-    match = { players: names.map(newPlayer), turn: 0, round: 1, queue: [] };
+    match = { players: names.map(newPlayer), turn: 0, round: 1, queue: [], seed: Math.floor(Math.random() * 2 ** 31) };
     handoff();
   });
 }
@@ -370,9 +391,14 @@ const me = () => match.players[match.turn];
 const foe = () => match.players[1 - match.turn];
 
 // Both players read the same list, so they get the same shapes in the same order.
+function seeded(seed, i) {   // a fixed random number in [0, 1) for (seed, i)
+  let h = (seed ^ Math.imul(i + 1, 2654435761)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 function queued(i) {
   while (match.queue.length <= i) {
-    let r = Math.random() * SHAPES.reduce((sum, s) => sum + s.weight, 0);
+    let r = seeded(match.seed || 1, match.queue.length) * SHAPES.reduce((sum, s) => sum + s.weight, 0);
     match.queue.push(SHAPES.findIndex((s) => (r -= s.weight) < 0));
   }
   return match.queue[i];
@@ -492,7 +518,8 @@ function restart(el, className) {
 }
 
 function show(name) {
-  for (const id of ['menu', 'handoff', 'attacks', 'paused', 'over']) $(id).hidden = id !== name;
+  for (const id of ['menu', 'online', 'handoff', 'attacks', 'paused', 'over']) $(id).hidden = id !== name;
+  $('watchTag').hidden = state !== 'watch';
 }
 
 function handoff() {
@@ -500,6 +527,8 @@ function handoff() {
   const p = me();
   const seconds = Math.max(MIN_TURN, TURN - p.stolen);
   $('handName').textContent = p.name;
+  $('handTop').textContent = ON ? '🌐 תורך!' : 'תעבירו את הטלפון אל';
+  if (ON) onReadyCountdown(); else $('readyBtn').textContent = 'אני מוכן!';
   $('handInfo').textContent = `סבב ${match.round} · ניקוד ${p.score} · ${seconds} שניות`;
   const notes = [];
   if (p.stolen) notes.push(`⏱️ ${foe().name} גנב לך ${p.stolen} שניות!`);
@@ -745,7 +774,10 @@ function loseShow(p) {
   buzz([300, 100, 300, 100, 600]);
 }
 
-function finishMatch() {
+function finishMatch(remote) {
+  if (ON && ON.started && remote !== true) onSendTurn(true);
+  if (ON) ON.over = true;
+  $('watchTag').hidden = true;
   const [a, b] = match.players;
   let win = null, why;
   if (a.out && b.out) {
@@ -757,7 +789,8 @@ function finishMatch() {
   }
   state = 'over';
   updateHud();
-  $('winner').textContent = win ? `🏆 ${win.name} ניצח!` : '🤝 תיקו!';
+  $('winner').textContent = win ? (ON ? (win === match.players[ON.me] ? '🏆 ניצחת!' : `😅 ${win.name} ניצח`) : `🏆 ${win.name} ניצח!`) : '🤝 תיקו!';
+  if (ON) { $('againBtn').textContent = '🔁 נקמה!'; ON.nextShown = ''; }
   $('result').textContent = `${why}\n${a.name}: ${a.score} (${a.lines} שורות) · ${b.name}: ${b.score} (${b.lines} שורות)`;
   show('over');
   fx.bits = []; fx.texts = []; fx.flash = fx.shake = 0;
@@ -807,6 +840,7 @@ function openAttacks() {
 function passTurn() {
   if (match.turn === 1) match.round++;
   match.turn = 1 - match.turn;
+  if (ON && ON.started) { onSendTurn(false); watch(); return; }
   handoff();
 }
 
@@ -838,6 +872,7 @@ function update(dt) {
     if (match.ko <= 0) wipe('', match.turn === 0 ? passTurn : finishMatch, 0);
     return;
   }
+  if (ON && ON.started && (state === 'play' || state === 'count')) onSendLive();
   if (state !== 'play') return;
 
   // The clock and the falling shape wait while lines explode.
@@ -929,7 +964,7 @@ function draw() {
   }
 
   const a = p.piece;
-  if (a && state === 'play') {
+  if (a && (state === 'play' || state === 'watch')) {
     const ghost = landingY();
     a.m.forEach((row, r) => row.forEach((v, c) => {
       if (!v) return;
@@ -942,7 +977,7 @@ function draw() {
     }));
   }
 
-  if (match.effect === 'fog' && (state === 'play' || state === 'count' || state === 'paused' || state === 'wipe')) {
+  if (match.effect === 'fog' && (state === 'play' || state === 'count' || state === 'paused' || state === 'wipe') && !(ON && state === 'watch')) {
     const top = ROWS * CELL * 0.5;
     const grad = ctx.createLinearGradient(0, top, 0, top + CELL * 2);
     grad.addColorStop(0, 'rgba(170,175,190,0)');
@@ -1076,6 +1111,7 @@ addEventListener('keydown', (e) => {
 let pausedFrom = null;
 function pause() {
   if (state !== 'play' && state !== 'count') return;
+  if (ON) return;
   pausedFrom = state;
   state = 'paused';
   $('danger').className = '';
@@ -1083,9 +1119,10 @@ function pause() {
 }
 $('pauseBtn').onclick = pause;
 $('resumeBtn').onclick = () => { state = pausedFrom; show(null); };
-$('quitBtn').onclick = $('homeBtn').onclick = () => wipe('', () => { state = 'menu'; show('menu'); }, 0);
-$('startBtn').onclick = $('againBtn').onclick = newMatch;
-$('readyBtn').onclick = () => wipe(`${me().name}, תורך!`, beginTurn);
+$('quitBtn').onclick = $('homeBtn').onclick = () => { onLeave(); wipe('', () => { state = 'menu'; show('menu'); }, 0); };
+$('startBtn').onclick = () => { onLeave(); newMatch(); };
+$('againBtn').onclick = () => (ON ? onRematch() : newMatch());
+$('readyBtn').onclick = () => { if (ON) clearInterval(ON.readyT); wipe(`${me().name}, תורך!`, beginTurn); };
 $('skipBtn').onclick = () => wipe('שומרים כוח 💪', passTurn);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('resize', fit);
@@ -1130,6 +1167,274 @@ $('installBtn').onclick = async () => {
     : 'לוחצים על תפריט ⋮ בדפדפן ואז "התקנת אפליקציה" או "הוספה למסך הבית". אם האפשרות לא מופיעה, פותחים את הקישור ב-Chrome. ייתכן שהמשחק כבר מותקן.';
   $('installHelp').hidden = false;
 };
+
+// ---------- online: two phones ----------
+// Rooms are /t/bdv-<code> in the same Firebase database as Shalishoot (anonymous sign-in, append-only messages
+// { u, t: server time, m: json }). host {ty:'host', n}; guest {ty:'join', n}; host {ty:'start', seed, names, g: guest id}.
+// The host is player 1 and plays first. The player whose turn it is sends {ty:'live', k, b, pc, s, tm, cb, ln, w} about 3 times a
+// second (board, falling shape, score, seconds left, combo, lines, power) and, when the turn is over (after the attack),
+// {ty:'turn', k: turn number, st: the whole match, fin?}. The other phone watches and then takes its turn from st.
+// {ty:'hb'} every 10 s while it is my turn off the board (ready screen / attack); 75 s of silence = the other player left.
+// {ty:'next', code} = a rematch room. Shapes come from the match seed, so both phones get the same ones.
+const FB = { key: 'AIzaSyCPNEfi4e5nUel_k9FMiUMkdGZL1-I5Rc4', db: 'https://glimmerisle-93c86-default-rtdb.europe-west1.firebasedatabase.app' };
+const net = (u, o) => (window.SHAL_FETCH || fetch)(u, o);
+const FBK = 'blockduel.fb' + (new URLSearchParams(location.search).get('profile') || '');
+let FBS = {}; try { FBS = JSON.parse(localStorage.getItem(FBK)) || {}; } catch (e) { FBS = {}; }
+let fbId = '', fbExp = 0, fbP = null;
+function fbTok(force) {
+  if (!force && fbId && Date.now() < fbExp) return Promise.resolve(fbId);
+  if (fbP) return fbP;
+  fbP = (async () => {
+    let j = null;
+    if (FBS.r) {
+      const r = await net('https://securetoken.googleapis.com/v1/token?key=' + FB.key, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(FBS.r) });
+      if (r.ok) { const d = await r.json(); j = { id: d.id_token, r: d.refresh_token, u: d.user_id, e: d.expires_in }; }
+      else if (r.status >= 400 && r.status < 500) FBS.r = '';
+      else throw new Error('auth ' + r.status);
+    }
+    if (!j) {
+      const r = await net('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB.key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) });
+      if (!r.ok) throw new Error('signup ' + r.status);
+      const d = await r.json(); j = { id: d.idToken, r: d.refreshToken, u: d.localId, e: d.expiresIn };
+    }
+    if (!j.id || !j.u) throw new Error('auth');
+    FBS.r = j.r; FBS.u = j.u;
+    try { localStorage.setItem(FBK, JSON.stringify(FBS)); } catch (e) { /* private window */ }
+    fbId = j.id; fbExp = Date.now() + Math.max(60, (+j.e || 3600) - 300) * 1000;
+    return fbId;
+  })().finally(() => { fbP = null; });
+  return fbP;
+}
+async function fbCall(path, o) {
+  for (let k = 0; ; k++) {
+    const tok = await fbTok(k > 0);
+    const r = await net(FB.db + path + (path.includes('?') ? '&' : '?') + 'auth=' + encodeURIComponent(tok), o || { cache: 'no-store' });
+    if (r.status === 401 && k === 0) continue;
+    return r;
+  }
+}
+async function fbPost(topic, obj) {
+  for (let k = 0; k < 3; k++) {
+    try {
+      await fbTok();
+      const r = await fbCall('/t/' + topic + '.json', { method: 'POST', body: JSON.stringify({ u: FBS.u, t: { '.sv': 'timestamp' }, m: JSON.stringify(obj) }) });
+      if (r.ok) return true;
+    } catch (e) { /* try again */ }
+    await new Promise((res) => setTimeout(res, 700));
+  }
+  return false;
+}
+
+let ON = null;
+const ABC = 'ACDEFHJKMNPRTUVWXY3479';
+const roomCode = () => Array.from({ length: 5 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
+const onName = () => ($('onName').value.trim() || $('name0').value.trim() || 'שחקן').slice(0, 12);
+const encB = (b) => b.map((row) => row.map((c) => (c ? String.fromCharCode(65 + c.type * 3 + c.tile) : '.')).join('')).join('');
+const decB = (str) => Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLS }, (_, c) => {
+  const ch = str[r * COLS + c];
+  if (!ch || ch === '.') return null;
+  const v = ch.charCodeAt(0) - 65;
+  return v >= 0 && Math.floor(v / 3) < SHAPES.length ? { type: Math.floor(v / 3), tile: v % 3 } : null;
+}));
+const encPc = (a) => (a ? [a.type, a.m.map((r) => r.join('')).join('/'), a.x, a.y] : 0);
+const decPc = (v) => (Array.isArray(v) && SHAPES[v[0]] ? { type: v[0], m: String(v[1]).split('/').map((r) => [...r].map(Number)), x: +v[2] || 0, y: +v[3] || 0 } : null);
+function encState() {
+  return { t: match.turn, r: match.round, sd: match.seed, p: match.players.map((p) => ({ n: p.name, b: encB(p.board), s: p.score, w: p.power, i: p.index,
+    cw: p.cursedWaiting ? 1 : 0, inc: p.incoming || 0, st: p.stolen, o: p.out ? 1 : 0, l: p.lines, pc: encPc(p.piece) })) };
+}
+function decState(o) {
+  match = { turn: o.t ? 1 : 0, round: +o.r || 1, seed: +o.sd || 1, queue: [], players: o.p.map((q) => Object.assign(newPlayer(String(q.n || 'שחקן').slice(0, 12)), {
+    board: decB(String(q.b || '')), score: +q.s || 0, power: +q.w || 0, index: +q.i || 0, cursedWaiting: !!q.cw, incoming: ATTACKS[q.inc] ? q.inc : null,
+    stolen: +q.st || 0, out: !!q.o, lines: +q.l || 0, piece: decPc(q.pc) })) };
+}
+
+function onMsg(t) { $('onMsg').textContent = t; }
+function onLeave() {
+  if (!ON) return;
+  ON.dead = true; clearTimeout(ON.poll); clearInterval(ON.hb); clearInterval(ON.readyT);
+  ON = null; $('watchTag').hidden = true; $('pauseBtn').hidden = false;
+}
+function onStart(code, host) {
+  onLeave();
+  ON = { code, topic: 'bdv-' + code, host, msgs: new Map(), keys: [], lastKey: '', k: 0, me: host ? 0 : 1, started: false, lastHeard: Date.now(), liveAt: 0, liveSig: '' };
+  try { localStorage.setItem('blockduel.name', onName()); } catch (e) { /* ok */ }
+  const o = ON;
+  const poll = async () => {
+    if (o.dead) return;
+    try {
+      const q = o.lastKey ? '&startAt=%22' + encodeURIComponent(o.lastKey) + '%22' : '';
+      const r = await fbCall('/t/' + o.topic + '.json?orderBy=%22%24key%22' + q);
+      if (r.ok) {
+        const j = (await r.json()) || {};
+        for (const k of Object.keys(j).sort()) {
+          if (o.msgs.has(k)) continue;
+          let m; try { m = JSON.parse(j[k].m); } catch (e) { continue; }
+          if (!m || typeof m !== 'object') continue;
+          m.u = j[k].u; m.t = +j[k].t || 0; m.key = k;
+          o.msgs.set(k, m); o.keys.push(k); if (k > o.lastKey) o.lastKey = k;
+          onTake(m);
+        }
+        o.loaded = true;
+      }
+    } catch (e) { /* next round */ }
+    onCheck();
+    o.poll = setTimeout(poll, window.SHAL_FETCH ? 250 : 600);
+  };
+  poll();
+  ON.hb = setInterval(() => { if (ON === o && o.started && !o.over && match && match.turn === o.me && state !== 'play' && state !== 'count') fbPost(o.topic, { ty: 'hb' }); }, 10000);
+}
+function onTake(m) {
+  const o = ON, mine = m.u === FBS.u;
+  if (!mine) o.lastHeard = Date.now();
+  if (m.ty === 'join' && o.host && !mine && !o.startSent) {
+    o.startSent = true;
+    fbPost(o.topic, { ty: 'start', seed: Math.floor(Math.random() * 2 ** 31), names: [onName(), String(m.n || 'שחקן').slice(0, 12)], g: m.u });
+  }
+  if (m.ty === 'start' && !o.started) {
+    if (!o.host && m.g !== FBS.u) { onMsg('החדר הזה כבר תפוס 😕'); onLeave(); return; }
+    o.started = true; o.lastHeard = Date.now();
+    const names = Array.isArray(m.names) ? m.names : ['שחקן 1', 'שחקן 2'];
+    $('pauseBtn').hidden = true;
+    wipe('⚔️ קרב אונליין!', () => {
+      match = { players: names.slice(0, 2).map((n) => newPlayer(String(n).slice(0, 12))), turn: 0, round: 1, queue: [], seed: +m.seed || 1 };
+      if (o.me === 0) handoff(); else watch();
+    });
+    return;
+  }
+  if (!o.started || mine) return;
+  if (m.ty === 'live' && m.k === o.k && match && match.turn !== o.me && !o.over) {
+    const p = me();
+    if (typeof m.b === 'string') p.board = decB(m.b);
+    p.piece = decPc(m.pc); p.score = +m.s || 0; p.lines = +m.ln || 0; p.power = +m.w || 0;
+    match.time = (+m.tm || 0) * 1000; match.combo = +m.cb || 0;
+    if (state !== 'watch' && state !== 'wipe') watch(); else updateHud();
+  }
+  if (m.ty === 'turn' && m.k === o.k + 1 && m.st) {
+    o.k = m.k;
+    decState(m.st);
+    if (m.fin) { state = 'over'; finishMatch(true); return; }
+    if (match.turn === o.me) wipe('🌐 תורך!', handoff); else watch();
+  }
+  if (m.ty === 'next' && o.over && /^[A-Z0-9]{5}$/.test(m.code)) {
+    o.nextShown = m.code;
+    $('againBtn').textContent = `🔁 ${foeName()} רוצה נקמה - הצטרפו!`;
+  }
+}
+const foeName = () => (match ? match.players[1 - ON.me].name : 'היריב');
+function onCheck() {
+  const o = ON;
+  if (!o || !o.started || o.over) return;
+  const waiting = match && match.turn !== o.me;
+  if (waiting && Date.now() - o.lastHeard > 75000) {
+    o.over = true;
+    match.players[1 - o.me].out = true;
+    state = 'over'; $('watchTag').hidden = true;
+    $('winner').textContent = '🏆 ניצחת!';
+    $('result').textContent = `${foeName()} התנתק/ה מהמשחק.`;
+    $('againBtn').textContent = '🔁 משחק חדש'; o.nextShown = '';
+    show('over');
+  } else if (waiting && state === 'watch') {
+    const quiet = Math.round((Date.now() - o.lastHeard) / 1000);
+    $('watchTag').textContent = quiet > 20 ? `⏳ ${foeName()} לא מגיב/ה... (${quiet})` : `👀 התור של ${foeName()} - צופים בשידור חי`;
+  }
+}
+function watch() {
+  state = 'watch';
+  clearEffects();
+  show(null);
+  $('watchTag').hidden = false;
+  $('watchTag').textContent = `👀 התור של ${foeName()} - צופים בשידור חי`;
+  match.effect = null; match.clearing = null;
+  if (match.time === undefined || match.time <= 0) match.time = Math.max(MIN_TURN, TURN - me().stolen) * 1000;
+  fit(); updateHud();
+}
+function onSendTurn(fin) {
+  const o = ON;
+  o.k++;
+  const msg = { ty: 'turn', k: o.k, st: encState() };
+  if (fin) msg.fin = 1;
+  fbPost(o.topic, msg);
+}
+function onSendLive() {
+  const o = ON, now = Date.now();
+  if (!match || match.turn !== o.me || now - o.liveAt < 300) return;
+  const p = me(), b = encB(p.board), pc = encPc(p.piece), tm = Math.max(0, Math.ceil(match.time / 1000));
+  const sig = b + JSON.stringify(pc) + p.score + '/' + tm + '/' + (match.combo || 0);
+  if (sig === o.liveSig && now - o.liveAt < 4000) return;
+  o.liveAt = now; o.liveSig = sig;
+  fbPost(o.topic, { ty: 'live', k: o.k, b, pc, s: p.score, tm, cb: match.combo || 0, ln: p.lines, w: p.power });
+}
+function onReadyCountdown() {   // my turn: start by myself after 15 s, so the other player never waits forever
+  clearInterval(ON.readyT);
+  let n = 15;
+  $('readyBtn').textContent = `אני מוכן! (${n})`;
+  ON.readyT = setInterval(() => {
+    if (!ON || state !== 'handoff') { clearInterval(ON && ON.readyT); $('readyBtn').textContent = 'אני מוכן!'; return; }
+    n--;
+    $('readyBtn').textContent = `אני מוכן! (${n})`;
+    if (n <= 0) { clearInterval(ON.readyT); $('readyBtn').click(); }
+  }, 1000);
+}
+async function onCreate() {
+  $('onCreate').disabled = true; onMsg('פותחים חדר...');
+  try { await fbTok(); } catch (e) { onMsg('אין חיבור לאינטרנט'); $('onCreate').disabled = false; return; }
+  const code = roomCode();
+  onStart(code, true);
+  await fbPost(ON.topic, { ty: 'host', n: onName() });
+  $('onRoom').hidden = false; $('onCodeShow').textContent = code;
+  onMsg('⏳ ממתינים שהחבר/ה יצטרף/תצטרף...');
+  $('onCreate').disabled = false;
+}
+async function onJoin(code) {
+  code = String(code || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{5}$/.test(code)) { onMsg('הקוד הוא 5 תווים'); return; }
+  onMsg('מתחברים לחדר ' + code + '...');
+  try { await fbTok(); } catch (e) { onMsg('אין חיבור לאינטרנט'); return; }
+  const r = await fbCall('/t/bdv-' + code + '.json?orderBy=%22%24key%22&limitToFirst=3').catch(() => null);
+  const j = r && r.ok ? await r.json() : null;
+  if (!j || !Object.keys(j).length) { onMsg('החדר ' + code + ' לא נמצא'); return; }
+  onStart(code, false);
+  await fbPost(ON.topic, { ty: 'join', n: onName() });
+  onMsg('✔ בפנים! ממתינים להתחלה...');
+}
+async function onRematch() {
+  const o = ON;
+  if (!o) return newMatch();
+  if (o.nextShown) { const c = o.nextShown; show('online'); state = 'menu'; return onJoin(c); }
+  const code = roomCode();
+  await fbPost(o.topic, { ty: 'next', code });
+  state = 'menu'; show('online');
+  onStart(code, true);
+  await fbPost(ON.topic, { ty: 'host', n: onName() });
+  $('onRoom').hidden = false; $('onCodeShow').textContent = code;
+  onMsg('⏳ ממתינים ש' + (match ? match.players[1 - o.me].name : 'היריב') + ' יצטרף...');
+}
+$('onlineBtn').onclick = () => {
+  onLeave();
+  let n = ''; try { n = localStorage.getItem('blockduel.name') || ''; } catch (e) { /* ok */ }
+  $('onName').value = $('onName').value || n || $('name0').value;
+  $('onRoom').hidden = true; onMsg('');
+  wipe('🌐', () => { state = 'menu'; show('online'); }, 0);
+};
+$('onCreate').onclick = onCreate;
+$('onJoin').onclick = () => onJoin($('onCode').value);
+$('onCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') onJoin($('onCode').value); });
+$('onBack').onclick = () => { onLeave(); wipe('', () => { state = 'menu'; show('menu'); }, 0); };
+$('onShare').onclick = async () => {
+  const code = $('onCodeShow').textContent, link = location.origin + location.pathname + '#room=' + code;
+  const text = '🧱 בוא/י לדו-קרב בלוקים אונליין! קוד החדר: ' + code + '\n' + link;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); onMsg('ההזמנה הועתקה - שלחו אותה לחבר'); } catch (e) { prompt('העתיקו:', text); }
+};
+{
+  const hv = location.hash.match(/room=([A-Z0-9]{5})/);
+  if (hv) {
+    history.replaceState(null, '', location.pathname + location.search);
+    let n = ''; try { n = localStorage.getItem('blockduel.name') || ''; } catch (e) { /* ok */ }
+    $('onName').value = n; state = 'menu'; show('online');
+    if (n) onJoin(hv[1]); else { $('onCode').value = hv[1]; onMsg('כתבו את השם שלכם ולחצו "הצטרפות"'); }
+  }
+}
 
 let last = performance.now();
 function frame(now) {
