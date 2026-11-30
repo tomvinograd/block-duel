@@ -174,6 +174,12 @@ body.calm .badge { animation-name: soft; }
 .code { font-size: 44px; font-weight: 900; letter-spacing: 8px; direction: ltr; color: var(--gold); background: #000; border: 2px dashed var(--gold); border-radius: 12px; padding: 8px; }
 .row2 { display: flex; gap: 8px; } .row2 > input { flex: 1; min-width: 0; } .row2 > button { flex: 0 0 auto; }
 #onMsg { color: var(--gold); font-weight: 700; min-height: 1.5em; white-space: pre-line; }
+#foeBox { padding: 4px 2px; border-color: #4de8ff; }
+#foeName { display: block; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#foeCv { width: 54px; height: 90px; display: block; margin: 3px auto 1px; background: #0a0807; outline: 1px solid var(--line); }
+#foeBox.danger #foeCv { outline: 2px solid #ff3b2b; }
+#foeScore { font-size: 15px; color: #4de8ff; }
+body.live .meterRow { display: none; }
 #watchTag { position: fixed; top: calc(118px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 4; padding: 5px 14px; border-radius: 999px; background: rgba(21, 90, 120, .92);
   border: 2px solid #4de8ff; font-weight: 900; font-size: 15px; white-space: nowrap; pointer-events: none; }
 </style>
@@ -194,6 +200,7 @@ body.calm .badge { animation-name: soft; }
       <div id="nextBox" class="box">הבא<canvas id="next" width="104" height="104" aria-label="הצורה הבאה"></canvas></div>
       <div class="box">קומבו<span id="comboCount" class="num" style="color:var(--hot)">×0</span></div>
       <div class="box">שורות<span id="lineCount" class="num" style="color:var(--gold)">0</span></div>
+      <div id="foeBox" class="box" hidden><span id="foeName"></span><canvas id="foeCv" width="90" height="150" aria-label="הלוח של היריב"></canvas><span id="foeScore" class="num">0</span></div>
     </aside>
   </div>
 </div>
@@ -239,7 +246,7 @@ body.calm .badge { animation-name: soft; }
 
 <section id="online" class="screen" dir="rtl" hidden>
   <h2>🌐 קרב אונליין</h2>
-  <p>כל אחד משחק בטלפון שלו. בזמן התור של היריב רואים את הלוח שלו בשידור חי.</p>
+  <p>שניכם משחקים באותו זמן, כל אחד בטלפון שלו - עד שמישהו נפסל. שורות שאתם מנקים נוחתות ככה על הלוח של היריב 🧱, והמהירות עולה כל 30 שניות. הלוח של היריב מופיע בקטן בצד.</p>
   <input id="onName" type="text" maxlength="12" placeholder="השם שלך" aria-label="השם שלך">
   <button id="onCreate" class="big">🆕 פתיחת חדר</button>
   <div class="row2"><input id="onCode" type="text" maxlength="5" placeholder="קוד חדר" aria-label="קוד חדר" style="direction:ltr;text-transform:uppercase"><button id="onJoin">הצטרפות</button></div>
@@ -384,6 +391,7 @@ function newMatch() {
   const names = [0, 1].map((i) => $('name' + i).value.trim() || 'שחקן ' + (i + 1));
   wipe('⚔️ קרב!', () => {
     match = { players: names.map(newPlayer), turn: 0, round: 1, queue: [], seed: Math.floor(Math.random() * 2 ** 31) };
+    document.body.classList.remove('live'); $('foeBox').hidden = true;
     handoff();
   });
 }
@@ -415,6 +423,7 @@ const makePiece = (type) => {
 
 function spawn() {
   const p = me();
+  if (match.live && ON && ON.garbage.length && !liveGarbage(p)) return knockOut();   // rows from the opponent pushed blocks off the top
   const type = upcoming(p);
   if (p.cursedWaiting) p.cursedWaiting = false; else p.index++;
   p.piece = makePiece(type);
@@ -675,7 +684,7 @@ function scoreLines(full) {
   p.power = Math.min(100, p.power + [0, 20, 50, 80, 100][Math.min(n, 4)]);
 
   // Time stealing: up to 10 seconds from the opponent's next turn.
-  let steal = [0, 0, 3, 5, 7][Math.min(n, 4)] || (match.combo > 1 ? 2 : 0);
+  let steal = match.live ? 0 : [0, 0, 3, 5, 7][Math.min(n, 4)] || (match.combo > 1 ? 2 : 0);
   steal = foe().out ? 0 : Math.min(steal, TURN - MIN_TURN - foe().stolen);
   if (steal > 0) {
     foe().stolen += steal;
@@ -685,6 +694,7 @@ function scoreLines(full) {
     floating(`⏱️ גנבת ${steal} שניות!`, COLS * CELL / 2, ROWS * CELL * 0.52, 28, '#6df2ff', 1.5);
     tone(880, 0.3, 'sine', 1760, 0.12, 0.25);
   }
+  if (match.live) liveSendLines(n);
 
   const word = ['', 'יפה!', 'כפול!!', 'מטורף!!!', 'אגדי!!!!', 'בלתי אפשרי!'][Math.min(n, 5)];
   floating(word, COLS * CELL / 2, ROWS * CELL * 0.32, 38 + n * 7, '#ffc93b', 1.3);
@@ -726,6 +736,7 @@ function finishClear() {
 function knockOut() {
   const p = me();
   p.out = true;
+  if (match.live && ON && !ON.over) fbPost(ON.topic, { ty: 'ko', s: p.score, ln: p.lines });
   p.piece = null;
   loseShow(p);
 }
@@ -869,7 +880,7 @@ function update(dt) {
   }
   if (state === 'ko') {
     match.ko -= dt;
-    if (match.ko <= 0) wipe('', match.turn === 0 ? passTurn : finishMatch, 0);
+    if (match.ko <= 0) { if (match.live) liveAfterKo(); else wipe('', match.turn === 0 ? passTurn : finishMatch, 0); }
     return;
   }
   if (ON && ON.started && (state === 'play' || state === 'count')) onSendLive();
@@ -881,20 +892,23 @@ function update(dt) {
     if (match.clearing.left <= 0) finishClear();
     return;
   }
-  const secondsBefore = Math.ceil(match.time / 1000);
-  match.time -= dt * 1000;
-  match.elapsed += dt * 1000;
-  const seconds = Math.max(0, Math.ceil(match.time / 1000));
-  if (seconds !== secondsBefore) {
-    updateHud();
-    if (seconds <= 5 && seconds > 0) alarm(seconds);
-    else $('danger').className = '';
-  }
-  if (match.time <= 0) {
-    // A shape still in the air stays for the next turn and starts again from the top.
-    if (me().piece) me().piece.y = 0;
-    endTurn();
-    return;
+  if (match.live) liveTick(dt);
+  else {
+    const secondsBefore = Math.ceil(match.time / 1000);
+    match.time -= dt * 1000;
+    match.elapsed += dt * 1000;
+    const seconds = Math.max(0, Math.ceil(match.time / 1000));
+    if (seconds !== secondsBefore) {
+      updateHud();
+      if (seconds <= 5 && seconds > 0) alarm(seconds);
+      else $('danger').className = '';
+    }
+    if (match.time <= 0) {
+      // A shape still in the air stays for the next turn and starts again from the top.
+      if (me().piece) me().piece.y = 0;
+      endTurn();
+      return;
+    }
   }
   const a = me().piece;
   if (!a) return;
@@ -929,6 +943,13 @@ function updateHud() {
   const bits = [`סבב ${match.round}`];
   if (match.effect && ATTACKS[match.effect]) bits.push('תחת התקפה: ' + ATTACKS[match.effect].name);
   if (foe().stolen) bits.push(`⏱️ נגנבו ליריב ${foe().stolen} שנ׳`);
+  if (match.live) {   // no turns: the clock counts up, the speed goes up every 30 s
+    const sec = Math.floor((match.elapsed || 0) / 1000), g = ON ? ON.garbage.reduce((sum, x) => sum + x.n, 0) : 0;
+    $('timer').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    $('timer').classList.remove('low');
+    bits.length = 0; bits.push(`⚡ מהירות ${match.round}`);
+    if (g) bits.push(`🧱 ${g} שורות בדרך אליך!`);
+  }
   $('effects').textContent = bits.join(' · ');
   nextCtx.clearRect(0, 0, 104, 104);
   const type = upcoming(p), m = matrix(type);
@@ -1038,6 +1059,7 @@ function draw() {
     ctx.fillStyle = '#ffc93b';
     ctx.fillText(n, COLS * CELL / 2, ROWS * CELL / 2);
   }
+  if (match.live && ON) drawFoe();
 }
 
 function fit() {
@@ -1171,10 +1193,13 @@ $('installBtn').onclick = async () => {
 // ---------- online: two phones ----------
 // Rooms are /t/bdv-<code> in the same Firebase database as Shalishoot (anonymous sign-in, append-only messages
 // { u, t: server time, m: json }). host {ty:'host', n}; guest {ty:'join', n}; host {ty:'start', seed, names, g: guest id}.
-// The host is player 1 and plays first. The player whose turn it is sends {ty:'live', k, b, pc, s, tm, cb, ln, w} about 3 times a
-// second (board, falling shape, score, seconds left, combo, lines, power) and, when the turn is over (after the attack),
-// {ty:'turn', k: turn number, st: the whole match, fin?}. The other phone watches and then takes its turn from st.
-// {ty:'hb'} every 10 s while it is my turn off the board (ready screen / attack); 75 s of silence = the other player left.
+// LIVE (since 30 Nov 2026, Tom): both play at the same time, each on its own board, until one is knocked out. Each phone
+// sends {ty:'live', b, pc, s, ln, cb} about 3 times a second (board, falling shape, score, lines, combo) - the other
+// phone draws it small in the side column. Cleared lines send rows: {ty:'g', n, h: the gap column} (2 lines = 1 row,
+// 3 = 2, 4+ = 4, +1 from combo 3); they land under my board when my next shape comes, and my own cleared lines first
+// cancel rows on their way to me. {ty:'ko', s, ln} = knocked out; the first 'ko' in the room loses (both phones read the
+// same order). The speed goes up every 30 s, so a game always ends. 30 s without a word from the other phone = it left
+// ({ty:'left', who}). The old turn messages (live with k, turn, hb) are no longer sent.
 // {ty:'next', code} = a rematch room. Shapes come from the match seed, so both phones get the same ones.
 const FB = { key: 'AIzaSyCPNEfi4e5nUel_k9FMiUMkdGZL1-I5Rc4', db: 'https://glimmerisle-93c86-default-rtdb.europe-west1.firebasedatabase.app' };
 const net = (u, o) => (window.SHAL_FETCH || fetch)(u, o);
@@ -1218,7 +1243,7 @@ async function fbPost(topic, obj) {
     try {
       await fbTok();
       const r = await fbCall('/t/' + topic + '.json', { method: 'POST', body: JSON.stringify({ u: FBS.u, t: { '.sv': 'timestamp' }, m: JSON.stringify(obj) }) });
-      if (r.ok) return true;
+      if (r.ok) { try { const j = await r.json(); return (j && j.name) || true; } catch (e) { return true; } }
     } catch (e) { /* try again */ }
     await new Promise((res) => setTimeout(res, 700));
   }
@@ -1253,10 +1278,11 @@ function onLeave() {
   if (!ON) return;
   ON.dead = true; clearTimeout(ON.poll); clearInterval(ON.hb); clearInterval(ON.readyT);
   ON = null; $('watchTag').hidden = true; $('pauseBtn').hidden = false;
+  document.body.classList.remove('live'); $('foeBox').hidden = true;
 }
 function onStart(code, host) {
   onLeave();
-  ON = { code, topic: 'bdv-' + code, host, msgs: new Map(), keys: [], lastKey: '', k: 0, me: host ? 0 : 1, started: false, lastHeard: Date.now(), liveAt: 0, liveSig: '' };
+  ON = { code, topic: 'bdv-' + code, host, msgs: new Map(), keys: [], lastKey: '', k: 0, me: host ? 0 : 1, started: false, lastHeard: Date.now(), liveAt: 0, liveSig: '', garbage: [] };
   try { localStorage.setItem('blockduel.name', onName()); } catch (e) { /* ok */ }
   const o = ON;
   const poll = async () => {
@@ -1296,12 +1322,15 @@ function onTake(m) {
     const names = Array.isArray(m.names) ? m.names : ['שחקן 1', 'שחקן 2'];
     $('pauseBtn').hidden = true;
     wipe('⚔️ קרב אונליין!', () => {
-      match = { players: names.slice(0, 2).map((n) => newPlayer(String(n).slice(0, 12))), turn: 0, round: 1, queue: [], seed: +m.seed || 1 };
-      if (o.me === 0) handoff(); else watch();
+      match = { players: names.slice(0, 2).map((n) => newPlayer(String(n).slice(0, 12))), turn: o.me, round: 1, queue: [], seed: +m.seed || 1, live: true };
+      o.foeU = o.host ? m.g : m.u;
+      liveBegin();
     });
     return;
   }
+  if (mine && m.ty === 'ko' && !o.myKo) o.myKo = m.key;   // my own knock-out, in the room's order
   if (!o.started || mine) return;
+  if (match && match.live && m.ty !== 'next') { liveTake(m); return; }
   if (m.ty === 'live' && m.k === o.k && match && match.turn !== o.me && !o.over) {
     const p = me();
     if (typeof m.b === 'string') p.board = decB(m.b);
@@ -1324,6 +1353,13 @@ const foeName = () => (match ? match.players[1 - ON.me].name : 'היריב');
 function onCheck() {
   const o = ON;
   if (!o || !o.started || o.over) return;
+  if (match && match.live) {
+    if (state !== 'ko' && state !== 'liveWait' && Date.now() - o.lastHeard > 30000) {
+      fbPost(o.topic, { ty: 'left', who: o.foeU || '' });
+      liveFinish(true, `${foeName()} התנתק/ה מהמשחק.`);
+    }
+    return;
+  }
   const waiting = match && match.turn !== o.me;
   if (waiting && Date.now() - o.lastHeard > 75000) {
     o.over = true;
@@ -1347,6 +1383,104 @@ function watch() {
   match.effect = null; match.clearing = null;
   if (match.time === undefined || match.time <= 0) match.time = Math.max(MIN_TURN, TURN - me().stolen) * 1000;
   fit(); updateHud();
+}
+// ---------- live play (both at once) ----------
+const G_LINES = [0, 0, 1, 2, 4, 4];
+const foeCtx = $('foeCv').getContext('2d');
+function liveBegin() {
+  document.body.classList.add('live');
+  $('foeBox').hidden = false; $('foeBox').classList.remove('danger');
+  $('foeName').textContent = foe().name; $('foeScore').textContent = '0';
+  $('watchTag').hidden = true;
+  beginTurn();
+  match.time = Infinity; match.elapsed = 0;
+  updateHud();
+}
+function liveTick(dt) {
+  const before = Math.floor(match.elapsed / 1000);
+  match.elapsed += dt * 1000;
+  const r = 1 + Math.floor(match.elapsed / 30000);
+  if (r !== match.round) { match.round = r; popup('banner', `⚡ מהירות ${r}!`, 1400); tone(660, 0.15, 'square', 990, 0.08); }
+  if (Math.floor(match.elapsed / 1000) !== before) updateHud();
+}
+function liveSendLines(n) {
+  const o = ON;
+  if (!o || o.over) return;
+  let send = G_LINES[Math.min(n, 5)] + (match.combo >= 3 ? 1 : 0);
+  while (send > 0 && o.garbage.length) {   // my lines first cancel rows on their way to me
+    const g = o.garbage[0], k = Math.min(send, g.n);
+    g.n -= k; send -= k;
+    if (!g.n) o.garbage.shift();
+  }
+  if (send > 0) {
+    fbPost(o.topic, { ty: 'g', n: send, h: Math.floor(Math.random() * COLS) });
+    floating(`🧱 שלחת ${send} ${send === 1 ? 'שורה' : 'שורות'}!`, COLS * CELL / 2, ROWS * CELL * 0.6, 28, '#4de8ff', 1.4);
+  }
+  updateHud();
+}
+function liveGarbage(p) {   // the rows on their way land under my board; false = blocks were pushed off the top
+  let ok = true;
+  for (const g of ON.garbage.splice(0)) {
+    for (let i = 0; i < g.n; i++) {
+      if (p.board[0].some(Boolean)) ok = false;
+      p.board.shift();
+      p.board.push(Array.from({ length: COLS }, (_, c) => (c === g.h ? null : { type: CURSED, tile: (c + i) % 3 })));
+    }
+  }
+  if (!$('calm').checked) fx.shake = Math.max(fx.shake, 10);
+  tone(90, 0.25, 'square', 50, 0.15);
+  buzz([60]);
+  updateHud();
+  return ok;
+}
+function liveTake(m) {   // a message from the other phone during a live game
+  const o = ON, f = match.players[1 - o.me];
+  if (o.over) return;
+  if (m.ty === 'live') {
+    if (typeof m.b === 'string') f.board = decB(m.b);
+    f.piece = decPc(m.pc); f.score = +m.s || 0; f.lines = +m.ln || 0;
+    $('foeScore').textContent = f.score;
+    $('foeBox').classList.toggle('danger', f.board.slice(0, 5).some((row) => row.some(Boolean)));
+  } else if (m.ty === 'g' && +m.n > 0) {
+    o.garbage.push({ n: Math.min(8, Math.floor(+m.n)), h: Math.max(0, Math.min(COLS - 1, Math.floor(+m.h) || 0)) });
+    if (state === 'play' || state === 'count') popup('banner', `🧱 ${f.name} שלח/ה לך ${m.n} ${+m.n === 1 ? 'שורה' : 'שורות'}!`, 1500);
+    updateHud();
+  } else if (m.ty === 'ko') {
+    o.foeKo = m.key; f.out = true;
+    if (!me().out) liveFinish(true);
+  } else if (m.ty === 'left' && m.who === FBS.u) {
+    liveFinish(false, 'החיבור שלך נפל באמצע המשחק.');
+  }
+}
+function liveAfterKo() {   // after my knock-out show: who went out first? (the first 'ko' in the room loses)
+  const o = ON;
+  if (!o || o.over) return;
+  state = 'liveWait';
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    if (ON !== o || o.over) { clearInterval(iv); return; }
+    if (!o.myKo && Date.now() - t0 < 8000) return;
+    clearInterval(iv);
+    liveFinish(!!(o.foeKo && (!o.myKo || o.foeKo < o.myKo)));
+  }, 200);
+}
+function liveFinish(win, why) {
+  const o = ON;
+  if (!o || o.over) return;
+  o.over = true;
+  match.players[o.me].out = !win; match.players[1 - o.me].out = win;
+  const done = () => { finishMatch(true); if (why) $('result').textContent = why + '\n' + $('result').textContent; };
+  wipe(win ? `🏆 ${foeName()} נפסל/ה!` : '', done, win ? 350 : 0);
+}
+function drawFoe() {
+  const f = match.players[1 - ON.me], s = 10;
+  foeCtx.clearRect(0, 0, 90, 150);
+  foeCtx.fillStyle = 'rgba(255,200,160,.06)';
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) foeCtx.fillRect(c * s + 4, r * s + 4, 2, 2);
+  f.board.forEach((row, r) => row.forEach((cell, c) => { if (cell && TILES[cell.type]) foeCtx.drawImage(TILES[cell.type][cell.tile], c * s, r * s, s, s); }));
+  const a = f.piece;
+  if (a && TILES[a.type]) a.m.forEach((row, r) => row.forEach((v, c) => { if (v) foeCtx.drawImage(TILES[a.type][0], (a.x + c) * s, (a.y + r) * s, s, s); }));
+  if (f.out) { foeCtx.fillStyle = 'rgba(0,0,0,.6)'; foeCtx.fillRect(0, 0, 90, 150); }
 }
 function onSendTurn(fin) {
   const o = ON;
