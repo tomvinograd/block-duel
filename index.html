@@ -173,6 +173,9 @@ body.calm .badge { animation-name: soft; }
 #menu #onlineBtn { font-size: 20px; padding: 14px; border-radius: 16px; background: linear-gradient(180deg, #2f8fb0, #155a78); border-color: #4de8ff; box-shadow: 0 5px 0 #0b3346, 0 0 20px rgba(77, 232, 255, .4); }
 .code { font-size: 44px; font-weight: 900; letter-spacing: 8px; direction: ltr; color: var(--gold); background: #000; border: 2px dashed var(--gold); border-radius: 12px; padding: 8px; }
 .row2 { display: flex; gap: 8px; } .row2 > input { flex: 1; min-width: 0; } .row2 > button { flex: 0 0 auto; }
+#menu #onQuick, #online #onQuick { font-size: 20px; padding: 14px; border-radius: 16px; background: linear-gradient(180deg, #3fb36a, #1f6e3c); border-color: #6dff9d; box-shadow: 0 5px 0 #0f3b20, 0 0 18px rgba(109, 255, 157, .35); }
+.waitN { min-height: 1.3em; margin: 2px 0 6px; font-size: 14px; font-weight: 700; color: #6dff9d; }
+.waitN.zero { color: var(--dim, #a99); }
 #onMsg { color: var(--gold); font-weight: 700; min-height: 1.5em; white-space: pre-line; }
 #foeBox { padding: 4px 2px; border-color: #4de8ff; }
 #foeName { display: block; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -248,7 +251,10 @@ body.live .meterRow { display: none; }
   <h2>🌐 קרב אונליין</h2>
   <p>שניכם משחקים באותו זמן, כל אחד בטלפון שלו - עד שמישהו נפסל. שורות שאתם מנקים נוחתות ככה על הלוח של היריב 🧱, והמהירות עולה כל 30 שניות. הלוח של היריב מופיע בקטן בצד.</p>
   <input id="onName" type="text" maxlength="12" placeholder="השם שלך" aria-label="השם שלך">
-  <button id="onCreate" class="big">🆕 פתיחת חדר</button>
+  <button id="onQuick" class="big">🎲 חיפוש יריב</button>
+  <p id="onWait" class="waitN"></p>
+  <button id="onCancel" hidden>✖ ביטול החיפוש</button>
+  <button id="onCreate">🆕 פתיחת חדר לחבר</button>
   <div class="row2"><input id="onCode" type="text" maxlength="5" placeholder="קוד חדר" aria-label="קוד חדר" style="direction:ltr;text-transform:uppercase"><button id="onJoin">הצטרפות</button></div>
   <div id="onRoom" hidden><p>שלחו לחבר את הקוד או את הקישור:</p><div id="onCodeShow" class="code"></div><button id="onShare" style="margin-top:10px;width:100%">📤 שליחת הזמנה</button></div>
   <p id="onMsg"></p>
@@ -1206,6 +1212,8 @@ const net = (u, o) => (window.SHAL_FETCH || fetch)(u, o);
 const FBK = 'blockduel.fb' + (new URLSearchParams(location.search).get('profile') || '');
 let FBS = {}; try { FBS = JSON.parse(localStorage.getItem(FBK)) || {}; } catch (e) { FBS = {}; }
 let fbId = '', fbExp = 0, fbP = null;
+const SRV = { off: 0 };   // this phone's clock vs the server's (from the sign-in token), for the lobby's freshness check
+const srvNow = () => Date.now() + SRV.off;
 function fbTok(force) {
   if (!force && fbId && Date.now() < fbExp) return Promise.resolve(fbId);
   if (fbP) return fbP;
@@ -1226,6 +1234,7 @@ function fbTok(force) {
     FBS.r = j.r; FBS.u = j.u;
     try { localStorage.setItem(FBK, JSON.stringify(FBS)); } catch (e) { /* private window */ }
     fbId = j.id; fbExp = Date.now() + Math.max(60, (+j.e || 3600) - 300) * 1000;
+    try { const iat = JSON.parse(atob(j.id.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).iat; if (iat > 1.6e9) SRV.off = iat * 1000 - Date.now(); } catch (e) { /* keep */ }
     return fbId;
   })().finally(() => { fbP = null; });
   return fbP;
@@ -1277,6 +1286,7 @@ function onMsg(t) { $('onMsg').textContent = t; }
 function onLeave() {
   if (!ON) return;
   ON.dead = true; clearTimeout(ON.poll); clearInterval(ON.hb); clearInterval(ON.readyT);
+  if (ON.lobbyT) { clearInterval(ON.lobbyT); if (!ON.started) fbPost(LOBBY, { ty: 'gone', code: ON.code }); }
   ON = null; $('watchTag').hidden = true; $('pauseBtn').hidden = false;
   document.body.classList.remove('live'); $('foeBox').hidden = true;
 }
@@ -1319,6 +1329,8 @@ function onTake(m) {
   if (m.ty === 'start' && !o.started) {
     if (!o.host && m.g !== FBS.u) { onMsg('החדר הזה כבר תפוס 😕'); onLeave(); return; }
     o.started = true; o.lastHeard = Date.now();
+    if (o.lobbyT) { clearInterval(o.lobbyT); o.lobbyT = 0; fbPost(LOBBY, { ty: 'gone', code: o.code }); }
+    QM.tok++; $('onCancel').hidden = true;
     const names = Array.isArray(m.names) ? m.names : ['שחקן 1', 'שחקן 2'];
     $('pauseBtn').hidden = true;
     wipe('⚔️ קרב אונליין!', () => {
@@ -1509,7 +1521,88 @@ function onReadyCountdown() {   // my turn: start by myself after 15 s, so the o
     if (n <= 0) { clearInterval(ON.readyT); $('readyBtn').click(); }
   }, 1000);
 }
+// ---------- quick match: "search for a rival" ----------
+// Lobby /t/bdlobby: a waiting player posts {ty:'wait', code, n, s: when the search started} every 20 s (and reads the list every 5 s) and {ty:'gone'}
+// when it stops (found someone, cancelled, left). Only each player's latest message counts, and only under 70 s old
+// (server time). A searcher joins the player who has waited longest; if that room is taken or silent it tries the next,
+// and if nobody is waiting it opens a room and waits in the lobby. While waiting it checks again every 20 s: someone who
+// started waiting earlier = the newer one moves to them, so two searchers never wait apart.
+const LOBBY = 'bdlobby', QM = { tok: 0 };
+async function lobbyWaits() {
+  try {
+    const r = await fbCall('/t/' + LOBBY + '.json?orderBy=%22%24key%22&limitToLast=30');
+    if (!r.ok) return [];
+    const j = (await r.json()) || {}, last = {};
+    for (const k of Object.keys(j).sort()) { try { const m = JSON.parse(j[k].m); if (m && j[k].u) { m.u = j[k].u; m.t = +j[k].t || 0; last[m.u] = m; } } catch (e) { /* skip */ } }
+    return Object.values(last).filter((m) => m.ty === 'wait' && m.u !== FBS.u && /^[A-Z0-9]{5}$/.test(m.code) && Math.abs(srvNow() - m.t) < 70000)
+      .sort((a, b) => (a.s || a.t) - (b.s || b.t));
+  } catch (e) { return []; }
+}
+function tryJoin(code) {   // true when the room's host started a game with me
+  return new Promise(async (res) => {
+    onStart(code, false);
+    const o = ON;
+    await fbPost(o.topic, { ty: 'join', n: onName() });
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (ON !== o || o.dead) { clearInterval(iv); return res(false); }   // taken by someone else
+      if (o.started) { clearInterval(iv); return res(true); }
+      if (Date.now() - t0 > 7000) { clearInterval(iv); onLeave(); res(false); }   // the host is gone
+    }, 150);
+  });
+}
+async function quickMatch() {
+  const tok = ++QM.tok;
+  onLeave();
+  $('onRoom').hidden = true; $('onCancel').hidden = false; $('onQuick').disabled = true;
+  onMsg('🎲 מחפשים יריב...');
+  try { await fbTok(); } catch (e) { onMsg('אין חיבור לאינטרנט'); $('onCancel').hidden = true; $('onQuick').disabled = false; return; }
+  try { localStorage.setItem('blockduel.name', onName()); } catch (e) { /* ok */ }
+  const tried = new Set();
+  for (const w of await lobbyWaits()) {
+    if (tok !== QM.tok) return;
+    if (tried.has(w.code)) continue;
+    tried.add(w.code);
+    onMsg('🎲 מצטרפים ל' + String(w.n || 'שחקן').slice(0, 12) + '...');
+    if (await tryJoin(w.code)) { $('onQuick').disabled = false; return; }
+  }
+  if (tok !== QM.tok) return;
+  // nobody waiting: open a room and wait in the lobby
+  const code = roomCode(), since = srvNow();
+  onStart(code, true);
+  const o = ON;
+  o.quick = true;
+  await fbPost(o.topic, { ty: 'host', n: onName() });
+  const postWait = () => { if (ON === o && !o.started && tok === QM.tok) fbPost(LOBBY, { ty: 'wait', code, n: onName(), s: since }); };
+  const look = async () => {   // every 5 s: someone who started waiting before me?
+    if (ON !== o || o.started || tok !== QM.tok) return;
+    const older = (await lobbyWaits()).find((w) => ((w.s || w.t) < since || ((w.s || w.t) === since && w.u < FBS.u)) && !tried.has(w.code));   // same moment: the smaller id waits
+    if (older && ON === o && !o.started && tok === QM.tok) {   // someone has waited longer: go to them
+      tried.add(older.code);
+      onLeave();
+      onMsg('🎲 מצטרפים ל' + String(older.n || 'שחקן').slice(0, 12) + '...');
+      if (!(await tryJoin(older.code)) && tok === QM.tok) quickMatch();
+    }
+  };
+  o.lobbyT = setInterval(() => { if (++o.lookN % 4 === 0) postWait(); look(); }, 5000);
+  o.lookN = 0;
+  postWait(); setTimeout(look, 1200);
+  $('onQuick').disabled = false;
+  $('onRoom').hidden = false; $('onCodeShow').textContent = code;
+  onMsg('⏳ ממתינים ליריב... אפשר גם לשלוח את הקוד לחבר');
+}
+async function lobbyCount() {   // how many are searching now (on the online screen)
+  if ($('online').hidden) return;
+  try { await fbTok(); } catch (e) { return; }
+  const n = (await lobbyWaits()).length, el = $('onWait');
+  el.classList.toggle('zero', !n);
+  el.textContent = n ? (n === 1 ? '🟢 שחקן אחד מחפש יריב עכשיו' : '🟢 ' + n + ' מחפשים יריב עכשיו') : 'אף אחד לא מחפש יריב כרגע - לחצו ותהיו הראשונים';
+}
+setInterval(() => { if (!$('online').hidden && document.visibilityState === 'visible') lobbyCount(); }, 20000);
+$('onQuick').onclick = quickMatch;
+$('onCancel').onclick = () => { QM.tok++; onLeave(); $('onCancel').hidden = true; $('onRoom').hidden = true; $('onQuick').disabled = false; onMsg('החיפוש בוטל'); lobbyCount(); };
 async function onCreate() {
+  QM.tok++; $('onCancel').hidden = true;
   $('onCreate').disabled = true; onMsg('פותחים חדר...');
   try { await fbTok(); } catch (e) { onMsg('אין חיבור לאינטרנט'); $('onCreate').disabled = false; return; }
   const code = roomCode();
@@ -1548,12 +1641,13 @@ $('onlineBtn').onclick = () => {
   let n = ''; try { n = localStorage.getItem('blockduel.name') || ''; } catch (e) { /* ok */ }
   $('onName').value = $('onName').value || n || $('name0').value;
   $('onRoom').hidden = true; onMsg('');
-  wipe('🌐', () => { state = 'menu'; show('online'); }, 0);
+  $('onCancel').hidden = true; $('onQuick').disabled = false;
+  wipe('🌐', () => { state = 'menu'; show('online'); lobbyCount(); }, 0);
 };
 $('onCreate').onclick = onCreate;
 $('onJoin').onclick = () => onJoin($('onCode').value);
 $('onCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') onJoin($('onCode').value); });
-$('onBack').onclick = () => { onLeave(); wipe('', () => { state = 'menu'; show('menu'); }, 0); };
+$('onBack').onclick = () => { QM.tok++; onLeave(); wipe('', () => { state = 'menu'; show('menu'); }, 0); };
 $('onShare').onclick = async () => {
   const code = $('onCodeShow').textContent, link = location.origin + location.pathname + '#room=' + code;
   const text = '🧱 בוא/י לדו-קרב בלוקים אונליין! קוד החדר: ' + code + '\n' + link;
