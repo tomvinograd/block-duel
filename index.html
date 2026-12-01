@@ -1679,6 +1679,23 @@ $('onShare').onclick = async () => {
     if (n) onJoin(hv[1]); else { $('onCode').value = hv[1]; onMsg('כתבו את השם שלכם ולחצו "הצטרפות"'); }
   }
 }
+{   // an invite from Shalishoot's online list (1 Dec 2026): ?bd=host|join&code=XXXXX&n=my name&foe=their name
+  const q = new URLSearchParams(location.search), how = q.get('bd'), code = String(q.get('code') || '').toUpperCase();
+  if ((how === 'host' || how === 'join') && /^[A-Z0-9]{5}$/.test(code)) {
+    const n = String(q.get('n') || '').trim().slice(0, 12), foe = String(q.get('foe') || 'החבר/ה').trim().slice(0, 12);
+    if (n) { $('onName').value = n; try { localStorage.setItem('blockduel.name', n); } catch (e) { /* ok */ } }
+    state = 'menu'; show('again');
+    $('agWho').textContent = how === 'host' ? '⏳ מחכים ל' + foe + '...' : '⏳ מתחברים ל' + foe + '...';
+    $('agInfo').textContent = how === 'host' ? 'ההזמנה נשלחה - המשחק יתחיל כש' + foe + ' יאשר/תאשר' : 'המשחק יתחיל עוד רגע';
+    (async () => {
+      try { await fbTok(); } catch (e) { $('agInfo').textContent = 'אין חיבור לאינטרנט'; return; }
+      onStart(code, how === 'host');
+      const mine = ON;
+      await fbPost(ON.topic, how === 'host' ? { ty: 'host', n: onName() } : { ty: 'join', n: onName() });
+      if (how === 'host') setTimeout(() => { if (ON === mine && !mine.started && !$('again').hidden) $('agInfo').textContent = foe + ' עוד לא אישר/ה. אפשר לחכות או לבטל.'; }, 60000);
+    })();
+  }
+}
 
 let last = performance.now();
 function frame(now) {
