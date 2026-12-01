@@ -257,9 +257,10 @@ body.live .meterRow { display: none; }
   <button id="onQuick" class="big">🎲 חיפוש יריב</button>
   <p id="onWait" class="waitN"></p>
   <button id="onCancel" hidden>✖ ביטול החיפוש</button>
+  <button id="onFriend" class="big" hidden>🟢 הזמנת חבר שמחובר עכשיו</button>
   <button id="onCreate">🆕 פתיחת חדר לחבר</button>
   <div class="row2"><input id="onCode" type="text" maxlength="5" placeholder="קוד חדר" aria-label="קוד חדר" style="direction:ltr;text-transform:uppercase"><button id="onJoin">הצטרפות</button></div>
-  <div id="onRoom" hidden><p>שלחו לחבר את הקוד או את הקישור:</p><div id="onCodeShow" class="code"></div><button id="onShare" style="margin-top:10px;width:100%">📤 שליחת הזמנה</button></div>
+  <div id="onRoom" hidden><p>שלחו לחבר את הקוד או את הקישור:</p><div id="onCodeShow" class="code"></div><button id="onShare" style="margin-top:10px;width:100%">📤 שליחת הזמנה</button><button id="onFriend2" hidden style="margin-top:8px;width:100%">🟢 הזמנת חבר שמחובר עכשיו</button></div>
   <p id="onMsg"></p>
   <button id="onBack">חזרה לתפריט</button>
 </section>
@@ -1737,6 +1738,17 @@ $('onlineBtn').onclick = () => {
   wipe('🌐', () => { state = 'menu'; show('online'); lobbyCount(); }, 0);
 };
 $('onCreate').onclick = onCreate;
+// Tom 1 Dec 2026: inside Shalishoot (the same site, a frame) - invite someone who is online now, straight from here:
+// open a room, then Shalishoot's online list offers it (📨 per player; the invite pops up in their game).
+const SHAL = (() => { try { return window.parent !== window && typeof window.parent.chatOpen === 'function' ? window.parent : null; } catch (e) { return null; } })();
+if (SHAL) $('onFriend').hidden = $('onFriend2').hidden = false;
+async function onFriend() {
+  if (!SHAL) return;
+  if (!(ON && ON.host && !ON.started)) await onCreate();
+  if (ON && ON.host && !ON.started) SHAL.chatOpen('on');
+}
+$('onFriend').onclick = onFriend;
+$('onFriend2').onclick = onFriend;
 $('onJoin').onclick = () => onJoin($('onCode').value);
 $('onCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') onJoin($('onCode').value); });
 $('onBack').onclick = () => { QM.tok++; onLeave(); wipe('', () => { state = 'menu'; show('menu'); }, 0); };
