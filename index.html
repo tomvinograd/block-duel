@@ -1188,8 +1188,10 @@ function soloEnd() {
   let best = 0; try { best = +localStorage.getItem('blockduel.best') || 0; } catch (e) { /* ok */ }
   const rec = p.score > best;
   if (rec) { try { localStorage.setItem('blockduel.best', String(p.score)); } catch (e) { /* ok */ } }
-  fbPost('bdsolo', { s: p.score, ln: p.lines, sec, n: p.name });
+  const su = SHAL && typeof SHAL.shalU === 'function' ? SHAL.shalU() : '';   // inside Shalishoot: its player id, for 'your record was broken'
+  fbPost('bdsolo', su ? { s: p.score, ln: p.lines, sec, n: p.name, su } : { s: p.score, ln: p.lines, sec, n: p.name });
   BD.cache = null;
+  if (rec && p.score > 0 && su) bdRec(p.score, best, p.name);
   state = 'over';
   $('winner').textContent = (rec && p.score > 0 ? '🏆 שיא חדש! ' : '🎯 ') + p.score + ' נקודות';
   $('result').textContent = `${p.lines} שורות · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} דקות · הגעת למהירות ${match.round}` + (rec ? '' : `\nהשיא שלך: ${best}`);
@@ -1199,6 +1201,12 @@ function soloEnd() {
   if (rec && p.score > 0) confetti();
 }
 const BD = { tab: 'day', cache: null, at: 0 };
+async function bdRec(score, prev, name) {   // passing the #1 of another Shalishoot player = a system message to them (Shalishoot's inbox)
+  const L = await boardLoad(); BD.cache = null;
+  if (!L || !SHAL || typeof SHAL.recSend !== 'function') return;
+  let top = null; for (const x of L) if (x.u !== FBS.u && (!top || x.s > top.s)) top = x;
+  if (top && top.su && top.su !== SHAL.shalU() && top.s > prev && score > top.s) SHAL.recSend(top.su, '🧱 דו-קרב בלוקים', score, top.s, name);
+}
 const ilDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
 const escH = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function boardLoad() {   // the newest 1500 scores, kept a minute
@@ -1208,7 +1216,7 @@ async function boardLoad() {   // the newest 1500 scores, kept a minute
     const r = await fbCall('/t/bdsolo.json?orderBy=%22%24key%22&limitToLast=1500');
     if (!r.ok) return null;
     const j = (await r.json()) || {}, L = [];
-    for (const k of Object.keys(j)) { try { const o = JSON.parse(j[k].m); if (o && +o.s >= 0 && +o.s < 1e7) L.push({ u: j[k].u, t: +j[k].t || 0, s: +o.s, n: String(o.n || 'שחקן').slice(0, 12) }); } catch (e) { /* skip */ } }
+    for (const k of Object.keys(j)) { try { const o = JSON.parse(j[k].m); if (o && +o.s >= 0 && +o.s < 1e7) L.push({ u: j[k].u, t: +j[k].t || 0, s: +o.s, n: String(o.n || 'שחקן').slice(0, 12), su: typeof o.su === 'string' ? o.su.slice(0, 40) : '' }); } catch (e) { /* skip */ } }
     BD.cache = L; BD.at = Date.now();
     return L;
   } catch (e) { return null; }
