@@ -1624,17 +1624,23 @@ async function onJoin(code) {
   await fbPost(ON.topic, { ty: 'join', n: onName() });
   onMsg('✔ בפנים! ממתינים להתחלה...');
 }
-async function onRematch() {
+function rematchCode(code) {   // the next room after this one - the same on both phones
+  let h = 2166136261;
+  for (const ch of code + '/again') { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  let out = '';
+  for (let i = 0; i < 5; i++) { out += ABC[(h >>> 0) % ABC.length]; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); }
+  return out;
+}
+async function onRematch() {   // both phones go to the same next room: the first game's host hosts it, the other joins
   const o = ON;
   if (!o) return newMatch();
-  if (o.nextShown) { const c = o.nextShown; show('online'); state = 'menu'; return onJoin(c); }
-  const code = roomCode();
-  await fbPost(o.topic, { ty: 'next', code });
+  const code = rematchCode(o.code), host = o.host, foe = match ? match.players[1 - o.me].name : 'היריב';
+  fbPost(o.topic, { ty: 'next', code });   // the other phone's button: "X רוצה נקמה - הצטרפו!"
   state = 'menu'; show('online');
-  onStart(code, true);
-  await fbPost(ON.topic, { ty: 'host', n: onName() });
+  onStart(code, host);
+  await fbPost(ON.topic, host ? { ty: 'host', n: onName() } : { ty: 'join', n: onName() });
   $('onRoom').hidden = false; $('onCodeShow').textContent = code;
-  onMsg('⏳ ממתינים ש' + (match ? match.players[1 - o.me].name : 'היריב') + ' יצטרף...');
+  onMsg('⏳ ממתינים ש' + foe + ' ילחץ/תלחץ נקמה...');
 }
 $('onlineBtn').onclick = () => {
   onLeave();
