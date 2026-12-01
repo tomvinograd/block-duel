@@ -261,6 +261,12 @@ body.live .meterRow { display: none; }
   <button id="onBack">חזרה לתפריט</button>
 </section>
 
+<section id="again" class="screen" dir="rtl" hidden>
+  <h1 id="agWho" style="margin-top:28vh">⏳</h1>
+  <p id="agInfo"></p>
+  <button id="agCancel">✖ ביטול</button>
+</section>
+
 <section id="handoff" class="screen" dir="rtl" hidden>
   <p id="handTop">תעבירו את הטלפון אל</p>
   <h1 id="handName"></h1>
@@ -533,7 +539,7 @@ function restart(el, className) {
 }
 
 function show(name) {
-  for (const id of ['menu', 'online', 'handoff', 'attacks', 'paused', 'over']) $(id).hidden = id !== name;
+  for (const id of ['menu', 'online', 'again', 'handoff', 'attacks', 'paused', 'over']) $(id).hidden = id !== name;
   $('watchTag').hidden = state !== 'watch';
 }
 
@@ -1636,12 +1642,16 @@ async function onRematch() {   // both phones go to the same next room: the firs
   if (!o) return newMatch();
   const code = rematchCode(o.code), host = o.host, foe = match ? match.players[1 - o.me].name : 'היריב';
   fbPost(o.topic, { ty: 'next', code });   // the other phone's button: "X רוצה נקמה - הצטרפו!"
-  state = 'menu'; show('online');
+  const ready = !!o.nextShown;   // the other one already pressed
+  state = 'menu'; show('again');   // only "waiting for <name>" (Tom)
+  $('agWho').textContent = '⏳ מחכים ל' + foe + '...';
+  $('agInfo').textContent = ready ? 'מתחברים...' : foe + ' צריך/ה ללחוץ "נקמה" - המשחק יתחיל לבד';
   onStart(code, host);
+  const mine = ON;
   await fbPost(ON.topic, host ? { ty: 'host', n: onName() } : { ty: 'join', n: onName() });
-  $('onRoom').hidden = false; $('onCodeShow').textContent = code;
-  onMsg('⏳ ממתינים ש' + foe + ' ילחץ/תלחץ נקמה...');
+  setTimeout(() => { if (ON === mine && !mine.started && !$('again').hidden) $('agInfo').textContent = foe + ' עוד לא לחץ/ה "נקמה". אפשר לחכות או לבטל.'; }, 45000);
 }
+$('agCancel').onclick = () => { onLeave(); wipe('', () => { state = 'menu'; show('menu'); }, 0); };
 $('onlineBtn').onclick = () => {
   onLeave();
   let n = ''; try { n = localStorage.getItem('blockduel.name') || ''; } catch (e) { /* ok */ }
