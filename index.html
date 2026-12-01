@@ -170,6 +170,7 @@ body.calm #ko i, body.calm #rain { display: none; }
 body.calm .badge { animation-name: soft; }
 
 /* online */
+#ranks ol { list-style: none; padding: 0; margin: 8px 0; text-align: right; } #ranks li { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 17px; } #ranks li b { min-width: 2em; text-align: center; } #ranks li span { flex: 1; } #ranks li em { font-style: normal; font-weight: 800; color: #ffc93b; } #ranks li.me { background: rgba(255,201,59,.12); border-radius: 10px; } #ranks .row2 button.on { border-color: #ffc93b; color: #ffc93b; }
 #menu #onlineBtn { font-size: 20px; padding: 14px; border-radius: 16px; background: linear-gradient(180deg, #2f8fb0, #155a78); border-color: #4de8ff; box-shadow: 0 5px 0 #0b3346, 0 0 20px rgba(77, 232, 255, .4); }
 .code { font-size: 44px; font-weight: 900; letter-spacing: 8px; direction: ltr; color: var(--gold); background: #000; border: 2px dashed var(--gold); border-radius: 12px; padding: 8px; }
 .row2 { display: flex; gap: 8px; } .row2 > input { flex: 1; min-width: 0; } .row2 > button { flex: 0 0 auto; }
@@ -225,6 +226,8 @@ body.live .meterRow { display: none; }
     <label class="fighter two"><span>❄️</span><input id="name1" type="text" maxlength="12" placeholder="שחקן 2" aria-label="שם שחקן 2"></label>
   </div>
   <button id="startBtn" class="big">⚔️ להתחיל קרב</button>
+  <button id="soloBtn">🎯 משחק יחיד - עד הפסילה</button>
+  <button id="boardBtn">🏆 טבלת שיאים</button>
   <button id="onlineBtn">🌐 קרב אונליין - כל אחד בטלפון שלו</button>
   <button id="installBtn" hidden>📲 להוריד כאפליקציה</button>
   <p id="installHelp" role="status" hidden></p>
@@ -292,7 +295,16 @@ body.live .meterRow { display: none; }
   <h1 id="winner"></h1>
   <p id="result"></p>
   <button id="againBtn" class="big">🔁 נקמה!</button>
+  <button id="soloBoardBtn" hidden>🏆 טבלת שיאים</button>
   <button id="homeBtn">לתפריט</button>
+</section>
+
+<section id="ranks" class="screen" dir="rtl" hidden>
+  <h2>🏆 טבלת שיאים - משחק יחיד</h2>
+  <div class="row2"><button id="bTabDay">היום</button><button id="bTabAll">כל הזמנים</button></div>
+  <p id="bNote"></p>
+  <ol id="bList"></ol>
+  <button id="bBack">חזרה</button>
 </section>
 
 <script>
@@ -539,7 +551,7 @@ function restart(el, className) {
 }
 
 function show(name) {
-  for (const id of ['menu', 'online', 'again', 'handoff', 'attacks', 'paused', 'over']) $(id).hidden = id !== name;
+  for (const id of ['menu', 'online', 'again', 'handoff', 'attacks', 'paused', 'over', 'ranks']) $(id).hidden = id !== name;
   $('watchTag').hidden = state !== 'watch';
 }
 
@@ -798,6 +810,7 @@ function loseShow(p) {
 }
 
 function finishMatch(remote) {
+  $('soloBoardBtn').hidden = true;
   if (ON && ON.started && remote !== true) onSendTurn(true);
   if (ON) ON.over = true;
   $('watchTag').hidden = true;
@@ -892,7 +905,7 @@ function update(dt) {
   }
   if (state === 'ko') {
     match.ko -= dt;
-    if (match.ko <= 0) { if (match.live) liveAfterKo(); else wipe('', match.turn === 0 ? passTurn : finishMatch, 0); }
+    if (match.ko <= 0) { if (match.solo) soloEnd(); else if (match.live) liveAfterKo(); else wipe('', match.turn === 0 ? passTurn : finishMatch, 0); }
     return;
   }
   if (ON && ON.started && (state === 'play' || state === 'count')) onSendLive();
@@ -1155,7 +1168,70 @@ $('pauseBtn').onclick = pause;
 $('resumeBtn').onclick = () => { state = pausedFrom; show(null); };
 $('quitBtn').onclick = $('homeBtn').onclick = () => { onLeave(); wipe('', () => { state = 'menu'; show('menu'); }, 0); };
 $('startBtn').onclick = () => { onLeave(); newMatch(); };
-$('againBtn').onclick = () => (ON ? onRematch() : newMatch());
+$('againBtn').onclick = () => (match && match.solo ? soloStart() : ON ? onRematch() : newMatch());
+// ---------- single player (Tom, 1 Dec 2026): alone until knocked out, points, a leaderboard ----------
+const soloName = () => { let n = ''; try { n = localStorage.getItem('blockduel.name') || ''; } catch (e) { /* ok */ } return (n || $('name0').value.trim() || 'שחקן').slice(0, 12); };
+function soloStart() {
+  onLeave();
+  const n = soloName();
+  wipe('🎯 משחק יחיד!', () => {
+    match = { players: [newPlayer(n), newPlayer('')], turn: 0, round: 1, queue: [], seed: Math.floor(Math.random() * 2 ** 31), live: true, solo: true };
+    document.body.classList.add('live'); $('foeBox').hidden = true; $('watchTag').hidden = true; $('pauseBtn').hidden = false;
+    beginTurn();
+    match.time = Infinity; match.elapsed = 0;
+    updateHud();
+  });
+}
+function soloEnd() {
+  const p = me(), sec = Math.floor((match.elapsed || 0) / 1000);
+  let best = 0; try { best = +localStorage.getItem('blockduel.best') || 0; } catch (e) { /* ok */ }
+  const rec = p.score > best;
+  if (rec) { try { localStorage.setItem('blockduel.best', String(p.score)); } catch (e) { /* ok */ } }
+  fbPost('bdsolo', { s: p.score, ln: p.lines, sec, n: p.name });
+  BD.cache = null;
+  state = 'over';
+  $('winner').textContent = (rec && p.score > 0 ? '🏆 שיא חדש! ' : '🎯 ') + p.score + ' נקודות';
+  $('result').textContent = `${p.lines} שורות · ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} דקות · הגעת למהירות ${match.round}` + (rec ? '' : `\nהשיא שלך: ${best}`);
+  $('againBtn').textContent = '🔁 עוד משחק'; $('soloBoardBtn').hidden = false;
+  show('over');
+  fx.bits = []; fx.texts = []; fx.flash = fx.shake = 0;
+  if (rec && p.score > 0) confetti();
+}
+const BD = { tab: 'day', cache: null, at: 0 };
+const ilDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+const escH = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function boardLoad() {   // the newest 1500 scores, kept a minute
+  if (BD.cache && Date.now() - BD.at < 60000) return BD.cache;
+  try {
+    await fbTok();
+    const r = await fbCall('/t/bdsolo.json?orderBy=%22%24key%22&limitToLast=1500');
+    if (!r.ok) return null;
+    const j = (await r.json()) || {}, L = [];
+    for (const k of Object.keys(j)) { try { const o = JSON.parse(j[k].m); if (o && +o.s >= 0 && +o.s < 1e7) L.push({ u: j[k].u, t: +j[k].t || 0, s: +o.s, n: String(o.n || 'שחקן').slice(0, 12) }); } catch (e) { /* skip */ } }
+    BD.cache = L; BD.at = Date.now();
+    return L;
+  } catch (e) { return null; }
+}
+async function boardRender() {
+  $('bTabDay').classList.toggle('on', BD.tab === 'day'); $('bTabAll').classList.toggle('on', BD.tab === 'all');
+  $('bList').innerHTML = '<li>טוענים...</li>'; $('bNote').textContent = '';
+  const tab = BD.tab, L = await boardLoad();
+  if (tab !== BD.tab) return;
+  if (!L) { $('bList').innerHTML = '<li>אין חיבור לאינטרנט</li>'; return; }
+  const today = ilDay(Date.now() + SRV.off), best = new Map();
+  for (const x of L) { if (tab === 'day' && ilDay(x.t) !== today) continue; const b = best.get(x.u); if (!b || x.s > b.s) best.set(x.u, x); }
+  const rows = [...best.values()].sort((a, b) => b.s - a.s), meI = rows.findIndex((x) => x.u === FBS.u), MED = ['🥇', '🥈', '🥉'];
+  const li = (x, i) => `<li class="${x.u === FBS.u ? 'me' : ''}"><b>${MED[i] || i + 1}</b><span>${escH(x.n)}${x.u === FBS.u ? ' (את/ה)' : ''}</span><em>${x.s}</em></li>`;
+  $('bList').innerHTML = rows.slice(0, 50).map(li).join('') + (meI >= 50 ? '<li>...</li>' + li(rows[meI], meI) : '') || '<li>עוד אין תוצאות - היו הראשונים!</li>';
+  $('bNote').textContent = (tab === 'day' ? 'השיא של כל שחקן היום' : 'השיא של כל שחקן מכל הזמנים') + (meI >= 0 ? ` · המקום שלך: ${meI + 1} מתוך ${rows.length}` : '');
+}
+function boardOpen() { onLeave(); state = 'menu'; show('ranks'); boardRender(); }
+$('soloBtn').onclick = soloStart;
+$('boardBtn').onclick = boardOpen;
+$('soloBoardBtn').onclick = boardOpen;
+$('bTabDay').onclick = () => { BD.tab = 'day'; boardRender(); };
+$('bTabAll').onclick = () => { BD.tab = 'all'; boardRender(); };
+$('bBack').onclick = () => { wipe('', () => { state = 'menu'; show('menu'); }, 0); };
 $('readyBtn').onclick = () => { if (ON) clearInterval(ON.readyT); wipe(`${me().name}, תורך!`, beginTurn); };
 $('skipBtn').onclick = () => wipe('שומרים כוח 💪', passTurn);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
